@@ -93,7 +93,7 @@ npm 通道与 GitHub Release 使用同一份 tgz（同构建同 SHA）。在维�
 发布与验证：
 
 ```bash
-npm publish release/wechat-notebank-0.4.1.tgz
+npm publish ./release/wechat-notebank-0.4.1.tgz
 npm view wechat-notebank version
 # 应输出 0.4.1；再从 registry 安装冒烟：
 npm install -g wechat-notebank@0.4.1 --prefix "$HOME/.local/npm-smoke"

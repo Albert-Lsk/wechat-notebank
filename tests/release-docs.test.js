@@ -21,7 +21,7 @@ assert.match(releasing, /--notes-from-tag/);
 assert.match(releasing, /不要使用[^\n]*Source code|Source code[^\n]*不要使用/i);
 assert.match(releasing, /GitHub Release 附件与 npm registry 双通道发布/);
 assert.match(releasing, /docs\/adr\/0001-npm-dual-channel-release\.md/);
-assert.match(releasing, /npm publish release\//);
+assert.match(releasing, /npm publish \.\/release\//);
 assert.match(releasing, /npm view wechat-notebank version/);
 assert.match(releasing, /read-write granular access token 最长 90 天/);
 assert.ok(
