@@ -24,6 +24,16 @@ alskai-notebank fetch "<url>" --output "<folder>" --json
 
 For multiple URLs supplied directly, run the single-URL command once per URL in input order. Continue after an individual failure and keep one result per input URL. Keep this route limited to the supplied direct URLs; it must not become a crawler or account-level collection job. If the user wants to find articles by account or history, load [Discover articles](discover.md) first and archive only the URLs the user selects.
 
+## Text file import
+
+When the user gives a `.txt`, `.md` or other text file (notes, a chat export, an inbox list) containing WeChat links, pass it to `import` as-is. The CLI extracts and deduplicates every `mp.weixin.qq.com/s` link and saves to the default archive path; previously archived articles are skipped. Do not extract links in the Agent.
+
+```bash
+alskai-notebank import "<file.txt>" --json
+```
+
+A file without any WeChat link fails with `CLI_USAGE_ERROR`.
+
 ## Workbook import
 
 For an Excel workbook:

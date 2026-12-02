@@ -4,6 +4,7 @@ import * as path from 'path';
 import matter from 'gray-matter';
 import { ArticleMeta } from '../types';
 import { getProcessIdentity } from './process-identity';
+import { wechatArticleKey } from './url';
 
 const MAX_FILENAME_BYTES = 240;
 const SOURCE_LOCK_RETRY_MS = 25;
@@ -111,6 +112,7 @@ export async function findArticleBySourceUrl(
     return null;
   }
 
+  const key = wechatArticleKey(sourceUrl);
   const entries = await fs.readdir(archivePath);
   for (const entry of entries) {
     if (path.extname(entry).toLowerCase() !== '.md') {
@@ -125,7 +127,8 @@ export async function findArticleBySourceUrl(
 
     const fileContent = await fs.readFile(filePath, 'utf-8');
     const parsed = matter(fileContent);
-    if (parsed.data?.sourceUrl === sourceUrl) {
+    const existing = parsed.data?.sourceUrl;
+    if (typeof existing === 'string' && wechatArticleKey(existing) === key) {
       return filePath;
     }
   }
@@ -139,7 +142,7 @@ export async function withSourceUrlLock<T>(
   action: () => Promise<T>
 ): Promise<T> {
   const lockDirectory = path.join(archivePath, '.alskai-notebank-locks');
-  const lockName = createHash('sha256').update(sourceUrl).digest('hex');
+  const lockName = createHash('sha256').update(wechatArticleKey(sourceUrl)).digest('hex');
   const lockPath = path.join(lockDirectory, `${lockName}.lock`);
   await ensureSafeLockDirectory(archivePath, lockDirectory);
 

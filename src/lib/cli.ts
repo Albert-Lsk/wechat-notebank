@@ -1,4 +1,5 @@
 import { ConfigScope } from '../types';
+import { looksLikeWechatArticleUrl } from './url';
 
 export interface FetchArgs {
   url: string | undefined;
@@ -8,7 +9,8 @@ export interface FetchArgs {
 }
 
 export interface ImportArgs {
-  filePath: string;
+  /** 省略时读剪贴板 */
+  filePath?: string;
   json: boolean;
   noImages?: boolean;
 }
@@ -521,12 +523,13 @@ export function parseImportArgs(args: string[]): ImportArgs {
     filePath = option;
   }
 
-  if (!filePath) {
+  // 人工模式省略文件时读剪贴板；--json 给 Agent 用，不碰用户剪贴板
+  if (!filePath && json) {
     throw new Error('请提供 Excel 文件地址');
   }
 
   return {
-    filePath,
+    ...(filePath ? { filePath } : {}),
     json,
     ...(noImages ? { noImages: true } : {}),
   };
@@ -694,6 +697,3 @@ export function parseImportRssArgs(args: string[]): ImportRssArgs {
   };
 }
 
-function looksLikeWechatArticleUrl(value: string | undefined): boolean {
-  return /^https?:\/\/mp\.weixin\.qq\.com\/s\//.test(value || '');
-}

@@ -102,8 +102,10 @@ assert.deepStrictEqual(
   }
 );
 
+assert.deepStrictEqual(parseImportArgs([]), { json: false });
+
 assert.throws(
-  () => parseImportArgs([]),
+  () => parseImportArgs(['--json']),
   /请提供 Excel 文件地址/
 );
 

@@ -1,5 +1,5 @@
 import { archiveArticle } from './fetch';
-import { ImportItemResult, importWorkbook } from '../lib/importer';
+import { ArchiveRow, ImportItemResult, importText, importWorkbook } from '../lib/importer';
 import { findArticleBySourceUrl, withSourceUrlLock } from '../lib/storage';
 import { readConfig } from '../lib/config';
 import { CommandError, getErrorMessage } from '../lib/command-error';
@@ -9,6 +9,8 @@ import * as path from 'path';
 export interface ImportCommandOptions {
   json?: boolean;
   noImages?: boolean;
+  /** 不给文件时直接导入这段文本（剪贴板） */
+  text?: string;
 }
 
 export interface ImportCommandResult {
@@ -24,7 +26,7 @@ export interface ImportCommandResult {
 }
 
 export async function importCommand(
-  filePath: string,
+  filePath: string | undefined,
   options: ImportCommandOptions = {}
 ): Promise<ImportCommandResult> {
   const log = options.json ? console.error : console.log;
@@ -35,66 +37,72 @@ export async function importCommand(
     throw new CommandError('CONFIG_INVALID', getErrorMessage(error));
   }
 
-  log(`📚 正在导入 Excel: ${filePath}`);
+  log(filePath ? `📚 正在导入: ${filePath}` : '📋 正在导入剪贴板里的链接');
+
+  const archiveRow: ArchiveRow = async (row) => {
+    let archivePath: string;
+    try {
+      archivePath = resolveArchivePath(config, row.outputPath || undefined);
+    } catch (error) {
+      return {
+        status: 'failed',
+        error: {
+          code: 'CONFIG_INVALID',
+          message: getErrorMessage(error),
+        },
+      };
+    }
+
+    try {
+      return await withSourceUrlLock(archivePath, row.url, async () => {
+        const existingFile = await findArticleBySourceUrl(archivePath, row.url);
+        if (existingFile) {
+          log(`⏭️  [第 ${row.rowNumber} 行] 已存在，跳过: ${row.url}`);
+          return {
+            status: 'skipped' as const,
+            archiveRoot: archivePath,
+            savedFile: existingFile,
+            reason: 'SOURCE_URL_EXISTS',
+          };
+        }
+
+        log(`📥 [第 ${row.rowNumber} 行] 正在获取文章: ${row.url}`);
+        const result = await archiveArticle(row.url, archivePath, {
+          noImages: options.noImages,
+        });
+        log(`✅ [第 ${row.rowNumber} 行] 已保存: ${result.filePath}`);
+        return {
+          status: 'archived' as const,
+          archiveRoot: archivePath,
+          savedFile: result.filePath,
+          images: result.images,
+        };
+      });
+    } catch (error) {
+      const commandError = error instanceof CommandError
+        ? error
+        : new CommandError('TRANSACTION_FAILED', getErrorMessage(error));
+      log(`❌ [第 ${row.rowNumber} 行] ${commandError.message}`);
+      return {
+        status: 'failed',
+        archiveRoot: archivePath,
+        error: {
+          code: commandError.code,
+          message: commandError.message,
+        },
+      };
+    }
+  };
 
   let summary;
   try {
-    summary = await importWorkbook(filePath, async (row) => {
-      let archivePath: string;
-      try {
-        archivePath = resolveArchivePath(config, row.outputPath || undefined);
-      } catch (error) {
-        return {
-          status: 'failed',
-          error: {
-            code: 'CONFIG_INVALID',
-            message: getErrorMessage(error),
-          },
-        };
-      }
-
-      try {
-        return await withSourceUrlLock(archivePath, row.url, async () => {
-          const existingFile = await findArticleBySourceUrl(archivePath, row.url);
-          if (existingFile) {
-            log(`⏭️  [第 ${row.rowNumber} 行] 已存在，跳过: ${row.url}`);
-            return {
-              status: 'skipped' as const,
-              archiveRoot: archivePath,
-              savedFile: existingFile,
-              reason: 'SOURCE_URL_EXISTS',
-            };
-          }
-
-          log(`📥 [第 ${row.rowNumber} 行] 正在获取文章: ${row.url}`);
-          const result = await archiveArticle(row.url, archivePath, {
-            noImages: options.noImages,
-          });
-          log(`✅ [第 ${row.rowNumber} 行] 已保存: ${result.filePath}`);
-          return {
-            status: 'archived' as const,
-            archiveRoot: archivePath,
-            savedFile: result.filePath,
-            images: result.images,
-          };
-        });
-      } catch (error) {
-        const commandError = error instanceof CommandError
-          ? error
-          : new CommandError('TRANSACTION_FAILED', getErrorMessage(error));
-        log(`❌ [第 ${row.rowNumber} 行] ${commandError.message}`);
-        return {
-          status: 'failed',
-          archiveRoot: archivePath,
-          error: {
-            code: commandError.code,
-            message: commandError.message,
-          },
-        };
-      }
-    }, { collectItems: true });
+    summary = filePath
+      ? await importWorkbook(filePath, archiveRow, { collectItems: true })
+      : await importText(options.text || '', archiveRow, { collectItems: true });
   } catch (error) {
-    throw new CommandError('TRANSACTION_FAILED', getErrorMessage(error));
+    throw error instanceof CommandError
+      ? error
+      : new CommandError('TRANSACTION_FAILED', getErrorMessage(error));
   }
 
   log('导入完成');
@@ -112,7 +120,7 @@ export async function importCommand(
   }
 
   const result: ImportCommandResult = {
-    sourceFile: path.resolve(filePath),
+    sourceFile: filePath ? path.resolve(filePath) : 'clipboard',
     processingGoal: config?.processingGoal ?? null,
     autoProcess: config?.autoProcess ?? false,
     summary: {

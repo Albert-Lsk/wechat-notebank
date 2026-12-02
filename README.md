@@ -31,7 +31,7 @@ alskai-notebank "https://mp.weixin.qq.com/s/xxxxx" -o ~/WeChatArticles
 - 把微信文章转成 Markdown，迁移到 Obsidian、Logseq 或普通文件夹
 - 将已经整理出的微信收藏链接沉淀到可搜索、可引用的个人知识库
 - 按发布日期、来源链接、作者和公众号管理研究资料
-- 用 Excel 批量归档一批公众号文章链接
+- 用 Excel 或一个随手记的文本文件批量归档一批公众号文章链接
 
 工具需要目标文章仍可在本机 Chrome 中正常打开，不负责恢复已经失效或无权访问的内容。
 
@@ -49,7 +49,8 @@ alskai-notebank "https://mp.weixin.qq.com/s/xxxxx" -o ~/WeChatArticles
 
 - ⚡ 一行命令保存微信公众号文章
 - 📁 支持指定输出目录
-- 📊 支持 Excel 批量导入
+- 📋 复制链接后直接运行，自动读取剪贴板
+- 📊 支持 Excel 或任意含链接的文本文件（txt / md / 聊天记录）批量导入
 - 📅 自动按文章真实发布日期命名
 - 🏷️ 自动写入标题、作者、公众号、发布时间、原文链接等元数据
 - 🖼️ 归档时默认把正文图片下载到同名 `.assets` 目录，并输出真正的 Markdown + Frontmatter
@@ -94,18 +95,18 @@ Windows 上用官方 Node.js 安装器装环境时，npm 全局命令目录会�
 **推荐：npm registry 一行安装**——避免使用持续变化的开发分支，固定版本号安装：
 
 ```bash
-npm install -g wechat-notebank@0.4.1
+npm install -g wechat-notebank@0.4.2
 ```
 
-免安装试用可运行 `npx wechat-notebank@0.4.1 --help`；Windows PowerShell 同样适用（见下文小节）。
+免安装试用可运行 `npx wechat-notebank@0.4.2 --help`；Windows PowerShell 同样适用（见下文小节）。
 
 **校验路径：GitHub Release 固定资产**——Agent 自助安装、需要人工核对供应链时使用。标准路径是：下载 Release 资产，校验 SHA-256，再从本地 tgz 安装：
 
 ```bash
-curl -LO https://github.com/Albert-Lsk/wechat-notebank/releases/download/v0.4.1/wechat-notebank-0.4.1.tgz
-curl -LO https://github.com/Albert-Lsk/wechat-notebank/releases/download/v0.4.1/wechat-notebank-0.4.1.tgz.sha256
-shasum -a 256 -c wechat-notebank-0.4.1.tgz.sha256
-npm install -g --prefix "$HOME/.local" ./wechat-notebank-0.4.1.tgz
+curl -LO https://github.com/Albert-Lsk/wechat-notebank/releases/download/v0.4.2/wechat-notebank-0.4.2.tgz
+curl -LO https://github.com/Albert-Lsk/wechat-notebank/releases/download/v0.4.2/wechat-notebank-0.4.2.tgz.sha256
+shasum -a 256 -c wechat-notebank-0.4.2.tgz.sha256
+npm install -g --prefix "$HOME/.local" ./wechat-notebank-0.4.2.tgz
 ALSKAI_NOTEBANK="$HOME/.local/bin/alskai-notebank"
 ```
 
@@ -114,12 +115,12 @@ ALSKAI_NOTEBANK="$HOME/.local/bin/alskai-notebank"
 Windows 上从固定 Release 单行安装（npm 全局目录在当前用户配置下，无需管理员权限）：
 
 ```powershell
-npm install -g "https://github.com/Albert-Lsk/wechat-notebank/releases/download/v0.4.1/wechat-notebank-0.4.1.tgz"
+npm install -g "https://github.com/Albert-Lsk/wechat-notebank/releases/download/v0.4.2/wechat-notebank-0.4.2.tgz"
 ```
 
 安装后运行 `alskai-notebank --version` 验证。
 
-v0.4.0 在 Windows 上归档文章时会报「无法读取进程启动身份」，v0.4.1 已修复，请升级。该修复有单测覆盖，但尚未在真实 Windows 机器完成端到端验收，遇到问题请提 issue。`setup`（Agent 集成安装）仍仅支持 macOS Apple Silicon。
+v0.4.0 在 Windows 上归档文章时会报「无法读取进程启动身份」，v0.4.1 起已修复，请升级。该修复有单测覆盖，但尚未在真实 Windows 机器完成端到端验收，遇到问题请提 issue。`setup`（Agent 集成安装）仍仅支持 macOS Apple Silicon。
 
 `~/.local` 是当前用户可写目录，因此不需要 `sudo`，也不用修改 shell 配置。安装或更新 Agent 集成时，必须明确目标。可以先预演，再正式执行：
 
@@ -145,7 +146,7 @@ rm -f "$HOME/.local/bin/alskai-notebank" "$HOME/.local/bin/wechat-notebank"
 你也可以把下面这段原样发给具备终端权限的 Agent：
 
 ```text
-请阅读 https://github.com/Albert-Lsk/wechat-notebank 的 README，帮我安装或更新固定的 v0.4.1 版本。先确认当前设备是 macOS Apple Silicon，并检查 Node.js 20+、npm 和 Google Chrome；不要使用 sudo，不要从 main 安装，也不要修改 shell 配置。把固定 Release 资产安装到当前用户的 ~/.local，并始终用 ~/.local/bin/alskai-notebank 调用工具。询问我要安装 Codex、Claude Code 还是两者，然后先运行 setup --dry-run --json 展示影响，经我确认后执行 setup --json，再运行 doctor --json 验证。最后提醒我重启对应 Agent。安装完成后需要重启 Agent 会话，Skill 才会被发现（setup 成功时会返回 restartRequired: true）。若固定 Release 尚未发布，停止安装并明确告诉我，不要改用其他来源。
+请阅读 https://github.com/Albert-Lsk/wechat-notebank 的 README，帮我安装或更新固定的 v0.4.2 版本。先确认当前设备是 macOS Apple Silicon，并检查 Node.js 20+、npm 和 Google Chrome；不要使用 sudo，不要从 main 安装，也不要修改 shell 配置。把固定 Release 资产安装到当前用户的 ~/.local，并始终用 ~/.local/bin/alskai-notebank 调用工具。询问我要安装 Codex、Claude Code 还是两者，然后先运行 setup --dry-run --json 展示影响，经我确认后执行 setup --json，再运行 doctor --json 验证。最后提醒我重启对应 Agent。安装完成后需要重启 Agent 会话，Skill 才会被发现（setup 成功时会返回 restartRequired: true）。若固定 Release 尚未发布，停止安装并明确告诉我，不要改用其他来源。
 ```
 
 ### 安装排障
@@ -168,7 +169,7 @@ rm -f "$HOME/.local/bin/alskai-notebank" "$HOME/.local/bin/wechat-notebank"
 npm registry 通道的包名就是 `wechat-notebank`，始终带固定版本号安装，升级时换版本号重跑即可：
 
 ```bash
-npm install -g wechat-notebank@0.4.1
+npm install -g wechat-notebank@0.4.2
 ```
 
 ### 当前版本边界
@@ -203,6 +204,17 @@ alskai-notebank fetch "https://mp.weixin.qq.com/s/xxxxx" --output "$HOME\WeChatA
 ```bat
 alskai-notebank fetch "https://mp.weixin.qq.com/s/xxxxx" --output "%USERPROFILE%\WeChatArticles"
 ```
+
+### 从剪贴板存档（macOS / Windows）
+
+在微信里“复制链接”，然后不带链接运行：
+
+```bash
+alskai-notebank fetch     # 存档剪贴板里的那一篇
+alskai-notebank import    # 剪贴板里有多篇时，全部存档
+```
+
+两条命令都存到默认路径；加 `--json` 时不读剪贴板。
 
 ### 关于 `~`
 
@@ -246,7 +258,9 @@ $HOME\WeChatArticles
 | `alskai-notebank fetch <url> [--no-images]` | 保存单篇文章，和上面等价 |
 | `alskai-notebank <url> --output <folder>` | 保存到指定目录 |
 | `alskai-notebank <url> -o <folder>` | `--output` 的简写 |
-| `alskai-notebank import <file.xlsx> [--no-images]` | 从 Excel 批量导入 |
+| `alskai-notebank fetch` | 存档剪贴板里的公众号链接 |
+| `alskai-notebank import <file> [--no-images]` | 从 Excel 或含链接的文本文件批量导入 |
+| `alskai-notebank import` | 批量存档剪贴板里的所有公众号链接 |
 | `alskai-notebank --help` | 查看帮助 |
 
 兼容旧命令：
@@ -592,9 +606,19 @@ alskai-notebank import ./articles.xlsx
 - 第一行可以是表头，形如 `微信文章 / 目标地址` 或 `序号 / 微信文章 / 目标地址` 时会自动跳过
 - 序号列已废弃，可以不填
 - 缺少文章链接或目标地址的行会被跳过
-- 如果目标文件夹里已经有相同 `sourceUrl` 的文章，会跳过，不重复生成
+- 如果目标文件夹里已经有同一篇文章，会跳过，不重复生成（长链按 `__biz` + `mid` + `idx` 判断，`http`/`https` 和 `scene`、`chksm` 等追踪参数不影响；短链和长链之间无法互认）
 - 某一行失败不会中断后续行，结束后会输出失败明细
 - Numbers 表格请先导出为 Excel `.xlsx`
+
+### 文本文件和收件箱
+
+不想建表格时，任何含公众号链接的文本文件都能直接导入：txt、Markdown 笔记、复制下来的聊天记录都行。工具会抽出所有 `mp.weixin.qq.com/s` 链接，去掉重复，存到默认路径：
+
+```bash
+alskai-notebank import ~/inbox.txt
+```
+
+已经存过的文章会被跳过，所以可以把它当收件箱：平时往同一个文件里追加链接（比如用 iOS 快捷指令把手机上分享的链接追加到 iCloud 里的 `inbox.txt`），想起来时运行一次就行，不用清空文件。
 
 ## 🗂️ 知识库结构
 

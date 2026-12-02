@@ -73,3 +73,32 @@ export function assertSafeArticleUrl(
 
   return parsed;
 }
+
+/** 公众号文章链接：短链 /s/xxx 与带参数的 /s?__biz=... 两种形态都算。 */
+export function looksLikeWechatArticleUrl(value: string | undefined): boolean {
+  return /^https?:\/\/mp\.weixin\.qq\.com\/s[/?]/.test(value || '');
+}
+
+/** 从任意文本里抽出公众号文章链接，按出现顺序去重；遇到空白、引号、括号和中文标点即截断。 */
+export function extractWechatArticleUrls(text: string): string[] {
+  const matches = text.match(/https?:\/\/mp\.weixin\.qq\.com\/s[/?][^\s"'<>()（）[\]，。；！？、]*/g) || [];
+  return [...new Set(matches.map((url) => url.replace(/&amp;/g, '&')))];
+}
+
+/**
+ * 同一篇文章的去重键：长链只看 __biz + mid + idx（忽略协议、sn/chksm/scene 等追踪参数和 #rd），
+ * 短链 /s/<id> 只看路径。短链与长链之间无法离线换算，仍会各存一份。
+ */
+export function wechatArticleKey(rawUrl: string): string {
+  try {
+    const url = new URL(rawUrl);
+    const biz = url.searchParams.get('__biz');
+    const mid = url.searchParams.get('mid');
+    if (biz && mid) {
+      return `${url.hostname}|${biz}|${mid}|${url.searchParams.get('idx') || '1'}`;
+    }
+    return `${url.hostname}${url.pathname}`;
+  } catch {
+    return rawUrl;
+  }
+}

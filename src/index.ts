@@ -32,6 +32,8 @@ import {
 import { writeJsonOutput } from './lib/command-output';
 import { CommandError, getErrorMessage } from './lib/command-error';
 import { getPackageVersion } from './lib/package-info';
+import { readClipboardText } from './lib/clipboard';
+import { extractWechatArticleUrls } from './lib/url';
 
 async function main() {
   const normalized = normalizeCliArgs(process.argv.slice(2));
@@ -61,8 +63,10 @@ wechat-notebank / alskai-notebank - 微信公众号文章存档工具 🏦
                                           撤销已发布的候选内容
   alskai-notebank <url> [--output <folder>] [--no-images] [--json]
                                           存档文章
-  alskai-notebank import <Excel文件地址> [--no-images] [--json]
-                                          批量导入文章
+  alskai-notebank fetch                   存档剪贴板里的公众号链接
+  alskai-notebank import <文件> [--no-images] [--json]
+                                          批量导入文章（Excel / Numbers / 任意含链接的文本文件）
+  alskai-notebank import                  批量存档剪贴板里的所有公众号链接
   alskai-notebank --version               显示版本号
   alskai-notebank search "<公众号名或专栏URL>" [--source sogou|mirror] [--limit N] [--account <name>] [--json]
                                           发现文章（搜狗最近文章 / 今天看啥完整历史）
@@ -86,6 +90,7 @@ wechat-notebank / alskai-notebank - 微信公众号文章存档工具 🏦
   alskai-notebank pack reject ./Inbox/待审核加工包.md --json
   alskai-notebank pack revoke ./Inbox/待审核加工包.md --items L2-01 --json
   alskai-notebank import ./articles.xlsx
+  alskai-notebank import ~/inbox.txt
   alskai-notebank search "饼干哥哥AGI" --limit 3 --json
   alskai-notebank search "https://www.jintiankansha.me/column/xxx" --json
   alskai-notebank import-rss "http://localhost:4000/feeds/all.atom" --limit 5 --allow-local --json
@@ -369,14 +374,34 @@ wechat-notebank / alskai-notebank - 微信公众号文章存档工具 🏦
       return;
     }
 
-    const { url, outputPath, json, noImages = false } = fetchArgs;
+    const { outputPath, json, noImages = false } = fetchArgs;
+    let url = fetchArgs.url;
+    // 人工模式没给链接时读剪贴板；--json 给 Agent 用，不碰用户剪贴板
+    if (!url && !json) {
+      try {
+        const urls = extractWechatArticleUrls(readClipboardText());
+        if (urls.length > 1) {
+          console.error(`❌ 剪贴板里有 ${urls.length} 个公众号链接，要全部存档请运行: alskai-notebank import`);
+          process.exitCode = 1;
+          return;
+        }
+        url = urls[0];
+        if (url) {
+          console.log(`📋 从剪贴板读取链接: ${url}`);
+        }
+      } catch (error) {
+        console.error(`❌ ${getErrorMessage(error)}`);
+        process.exitCode = 1;
+        return;
+      }
+    }
     if (!url) {
       if (json) {
         writeCommandJsonFailure('fetch', new CommandError('CLI_USAGE_ERROR', '请提供文章链接'));
         return;
       }
 
-      console.error('❌ 请提供文章链接');
+      console.error(json ? '❌ 请提供文章链接' : '❌ 请提供文章链接（剪贴板里也没有找到公众号链接）');
       console.error('   用法: alskai-notebank <url> [--output <folder>] [--no-images] [--json]');
       process.exitCode = 1;
       return;
@@ -428,7 +453,7 @@ wechat-notebank / alskai-notebank - 微信公众号文章存档工具 🏦
         return;
       }
       console.error(`❌ ${commandError.message}`);
-      console.error('   用法: alskai-notebank import <Excel文件地址> [--no-images] [--json]');
+      console.error('   用法: alskai-notebank import [文件] [--no-images] [--json]');
       process.exitCode = 1;
       return;
     }
@@ -437,6 +462,7 @@ wechat-notebank / alskai-notebank - 微信公众号文章存档工具 🏦
       const result = await importCommand(importArgs.filePath, {
         json: importArgs.json,
         noImages: importArgs.noImages,
+        ...(importArgs.filePath ? {} : { text: readClipboardText() }),
       });
       if (importArgs.json) {
         if (result.summary.failure > 0) {

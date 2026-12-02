@@ -161,7 +161,7 @@ assert.deepStrictEqual(output, {
     message: '批量导入完成，但有 1 行失败',
   },
 });
-assert.match(result.stderr, /正在导入 Excel/);
+assert.match(result.stderr, /正在导入: /);
 assert.match(result.stderr, /测试无法获取文章/);
 assert.ok(fs.existsSync(firstSavedFile));
 assert.ok(fs.existsSync(laterSavedFile));

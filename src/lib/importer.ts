@@ -1,4 +1,7 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import * as XLSX from 'xlsx';
+import { extractWechatArticleUrls, looksLikeWechatArticleUrl } from './url';
 import { CommandError, CommandErrorCode, getErrorMessage } from './command-error';
 
 export interface ImportRow {
@@ -58,7 +61,7 @@ export interface ImportWorkbookOptions {
 
 export type ArchiveRow = (row: ImportRow) => Promise<void | ArchiveRowResult>;
 
-interface RawImportRow {
+export interface RawImportRow {
   values: string[];
   rowNumber: number;
 }
@@ -74,7 +77,45 @@ export async function importWorkbook(
   archiveRow: ArchiveRow,
   options: ImportWorkbookOptions = {}
 ): Promise<ImportSummary> {
-  const rows = readImportRows(filePath);
+  const rows = SPREADSHEET_EXTENSIONS.has(path.extname(filePath).toLowerCase())
+    ? readImportRows(filePath)
+    : readTextImportRows(fs.readFileSync(filePath, 'utf8'));
+  return importRows(rows, archiveRow, options);
+}
+
+export async function importText(
+  text: string,
+  archiveRow: ArchiveRow,
+  options: ImportWorkbookOptions = {}
+): Promise<ImportSummary> {
+  return importRows(readTextImportRows(text), archiveRow, options);
+}
+
+const SPREADSHEET_EXTENSIONS = new Set(['.xlsx', '.xlsm', '.xls', '.csv', '.ods', '.numbers']);
+
+/** 文本（txt / md / 聊天记录 / 剪贴板）里的每个公众号链接算一行，行号是它所在的文本行；无链接时报错。 */
+export function readTextImportRows(text: string): RawImportRow[] {
+  const seen = new Set<string>();
+  const rows: RawImportRow[] = [];
+  text.split(/\r?\n/).forEach((line, index) => {
+    for (const url of extractWechatArticleUrls(line)) {
+      if (!seen.has(url)) {
+        seen.add(url);
+        rows.push({ values: ['', url, ''], rowNumber: index + 1 });
+      }
+    }
+  });
+  if (rows.length === 0) {
+    throw new CommandError('CLI_USAGE_ERROR', '没有找到公众号文章链接（mp.weixin.qq.com/s...）');
+  }
+  return rows;
+}
+
+async function importRows(
+  rows: RawImportRow[],
+  archiveRow: ArchiveRow,
+  options: ImportWorkbookOptions
+): Promise<ImportSummary> {
   const summary: ImportSummary = {
     success: 0,
     failure: 0,
@@ -235,10 +276,6 @@ function isUrlOutputHeaderRow(values: string[]): boolean {
     /链接|文章/.test(values[0]) &&
     /文件|目标|地址|路径/.test(values[1])
   );
-}
-
-function looksLikeWechatArticleUrl(value: string): boolean {
-  return /^https?:\/\/mp\.weixin\.qq\.com\/s\//.test(value);
 }
 
 function isCompleteRow(values: string[]): boolean {
