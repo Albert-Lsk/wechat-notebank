@@ -69,6 +69,8 @@ wechat-notebank / alskai-notebank - 微信公众号文章存档工具 🏦
                                           批量导入文章（Excel / Numbers / 任意含链接的文本文件）
   alskai-notebank import                  批量存档剪贴板里的所有公众号链接
   alskai-notebank --version               显示版本号
+  alskai-notebank search "<文章链接或合集链接>" [--limit N] [--json]
+                                          列出这篇文章所属合集里的全部文章（作者的往期文章）
   alskai-notebank search "<公众号名或专栏URL>" [--source sogou|mirror] [--limit N] [--account <name>] [--json]
                                           发现文章（搜狗最近文章 / 今天看啥完整历史）
   alskai-notebank import-rss <feed-url> [--limit N] [--allow-local] [--json]
@@ -92,6 +94,7 @@ wechat-notebank / alskai-notebank - 微信公众号文章存档工具 🏦
   alskai-notebank pack revoke ./Inbox/待审核加工包.md --items L2-01 --json
   alskai-notebank import ./articles.xlsx
   alskai-notebank import ~/inbox.txt
+  alskai-notebank search "https://mp.weixin.qq.com/s/xxx" --limit 300 > 作者.md && alskai-notebank import 作者.md
   alskai-notebank search "饼干哥哥AGI" --limit 3 --json
   alskai-notebank search "https://www.jintiankansha.me/column/xxx" --json
   alskai-notebank import-rss "http://localhost:4000/feeds/all.atom" --limit 5 --allow-local --json
@@ -515,7 +518,7 @@ wechat-notebank / alskai-notebank - 微信公众号文章存档工具 🏦
         return;
       }
       console.error(`❌ ${commandError.message}`);
-      console.error('   用法: alskai-notebank search "<公众号名或专栏URL>" [--source sogou|mirror] [--limit N] [--account <name>] [--json]');
+      console.error('   用法: alskai-notebank search "<文章链接、合集链接、公众号名或专栏URL>" [--source sogou|mirror|album] [--limit N] [--account <name>] [--json]');
       process.exitCode = 1;
       return;
     }
@@ -549,6 +552,10 @@ wechat-notebank / alskai-notebank - 微信公众号文章存档工具 🏦
           const date = item.pubDate ? ` (${item.pubDate})` : '';
           console.log(`- ${item.title}${date}`);
           console.log(`  ${item.sourceUrl ?? '未能还原直链'}`);
+        }
+        if (outcome.result.source === 'album' && outcome.result.items.length > 0) {
+          // 提示走 stderr：把列表重定向进文件时，文件里只有标题和链接
+          console.error(`\n共 ${outcome.result.items.length} 篇。要批量保存：把这份列表存成文件（命令后加 > 作者.md），删掉不要的行，再运行 alskai-notebank import 作者.md`);
         }
         if (outcome.error) {
           console.error(`❌ ${outcome.error.message}`);

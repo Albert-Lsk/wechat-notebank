@@ -334,10 +334,10 @@ const missingQuery = runSearch(['--json'], tempHome);
 assert.strictEqual(missingQuery.status, 1);
 const missingQueryOutput = parseJson(missingQuery);
 assert.strictEqual(missingQueryOutput.error.code, 'CLI_USAGE_ERROR');
-assert.match(missingQueryOutput.error.message, /请提供公众号名称或今天看啥专栏链接/);
+assert.match(missingQueryOutput.error.message, /请提供公众号文章链接、合集链接、公众号名称或今天看啥专栏链接/);
 
 const badSource = runSearch(['饼干', '--source', 'google', '--json'], tempHome);
 assert.strictEqual(badSource.status, 1);
-assert.match(parseJson(badSource).error.message, /--source requires sogou or mirror/);
+assert.match(parseJson(badSource).error.message, /--source requires sogou, mirror or album/);
 
 console.log('search json tests passed');

@@ -12,7 +12,7 @@ Resolve the CLI once before loading a route: use `command -v alskai-notebank` wh
 ## Route by intent
 
 - Installation, update, environment diagnosis, or Agent integration repair: **read and follow [Setup and doctor](references/setup.md)**.
-- Article discovery by public account name, recent posts, a mirror column URL, or an RSS or subscription feed: **read and follow [Discover articles](references/discover.md)**.
+- Article discovery by an author's article or album link (their past articles), public account name, recent posts, a mirror column URL, or an RSS or subscription feed: **read and follow [Discover articles](references/discover.md)**.
 - Archive requests for one or multiple URLs, including Excel or Numbers workbooks and text files with links: **read and follow [Archive and batch import](references/archive.md)**.
 - Requests to process a saved article or an archive result into reviewable candidates: **read and follow [Content processing](references/processing.md)**.
 - Requests to inspect a pending pack, answer L4 questions, approve or reject candidates, or revoke published assets: **read and follow [Review and publishing](references/review.md)**.

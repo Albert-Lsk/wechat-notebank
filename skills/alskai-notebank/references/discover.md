@@ -12,6 +12,14 @@ Always invoke `search` with `--json`, and parse the single JSON envelope on stdo
 
 ## Choose a source
 
+- When the user has any article link from the author (or an album link) and wants that author's past articles, use the album source. This is the preferred route and needs no account name:
+
+  ```bash
+  alskai-notebank search "<mp.weixin.qq.com article or album URL>" --limit 100 --json
+  ```
+
+  An `mp.weixin.qq.com` URL is routed to `album` automatically. The result carries `accountInfo` (`name`, `biz`, `ghId`), `albums` (`id`, `title`, `total`) and `items` with `title`, `pubDate`, `sourceUrl`, `resolved:true`. The limit is 1 to 1000 (default 100); the CLI pauses 3 seconds between pages of 20, so tell the user the estimated duration before a large request. An album is the author's own curated series, not the account's complete history: say so when presenting the list. One article only reveals the albums it belongs to. `items: []` with `accountInfo` present means the article is not in any album; ask for another article from the same author instead of retrying.
+
 - For a recent list or a question such as “what has this account published lately?”, use the Sogou source with the account name as the query:
 
   ```bash
@@ -62,6 +70,12 @@ Discovery and archiving are separate steps. Present the list and ask which artic
 
 ```bash
 alskai-notebank fetch "<item.sourceUrl>" --json
+```
+
+To save many selected articles at once, write the confirmed `sourceUrl` values to a text file (one per line) and run one batch command instead of many `fetch` calls; already archived articles are skipped:
+
+```bash
+alskai-notebank import "<list-file>" --json
 ```
 
 Use `sourceUrl` only when `resolved:true` and it is the returned `mp.weixin.qq.com` URL. Never pass a Sogou `rawLink` to `fetch`: that session-bound link can expire. For `import-rss`, pass `item.link` to `fetch` only when `resolvable:true`; `import-rss` itself never writes archive files, so archiving always goes through the user's explicit selection, fetched one URL at a time. Never bulk-archive a feed automatically.

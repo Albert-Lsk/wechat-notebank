@@ -54,7 +54,7 @@ alskai-notebank "https://mp.weixin.qq.com/s/xxxxx" -o ~/WeChatArticles
 - 📅 自动按文章真实发布日期命名
 - 🏷️ 自动写入标题、作者、公众号、发布时间、原文链接等元数据
 - 🖼️ 归档时默认把正文图片下载到同名 `.assets` 目录，并输出真正的 Markdown + Frontmatter
-- 🔍 支持通过搜狗和今天看啥镜像发现公众号文章，再把返回的微信直链交给 `fetch`
+- 🔍 给一篇文章链接，列出作者合集里的往期文章，再交给 `import` 批量保存；也支持搜狗和今天看啥镜像
 - 📡 支持读取 RSS 2.0 / Atom / JSON Feed 订阅源，枚举文章列表（`import-rss`，只读不落盘）
 - 🔒 保存原文不依赖大模型；内容加工复用当前 Agent，不需要额外 API key
 - 💻 Windows / macOS / Linux 都可用，前提是本机能运行 Node.js 和 Chrome
@@ -95,18 +95,18 @@ Windows 上用官方 Node.js 安装器装环境时，npm 全局命令目录会�
 **推荐：npm registry 一行安装**——避免使用持续变化的开发分支，固定版本号安装：
 
 ```bash
-npm install -g wechat-notebank@0.4.3
+npm install -g wechat-notebank@0.5.0
 ```
 
-免安装试用可运行 `npx wechat-notebank@0.4.3 --help`；Windows PowerShell 同样适用（见下文小节）。
+免安装试用可运行 `npx wechat-notebank@0.5.0 --help`；Windows PowerShell 同样适用（见下文小节）。
 
 **校验路径：GitHub Release 固定资产**——Agent 自助安装、需要人工核对供应链时使用。标准路径是：下载 Release 资产，校验 SHA-256，再从本地 tgz 安装：
 
 ```bash
-curl -LO https://github.com/Albert-Lsk/wechat-notebank/releases/download/v0.4.3/wechat-notebank-0.4.3.tgz
-curl -LO https://github.com/Albert-Lsk/wechat-notebank/releases/download/v0.4.3/wechat-notebank-0.4.3.tgz.sha256
-shasum -a 256 -c wechat-notebank-0.4.3.tgz.sha256
-npm install -g --prefix "$HOME/.local" ./wechat-notebank-0.4.3.tgz
+curl -LO https://github.com/Albert-Lsk/wechat-notebank/releases/download/v0.5.0/wechat-notebank-0.5.0.tgz
+curl -LO https://github.com/Albert-Lsk/wechat-notebank/releases/download/v0.5.0/wechat-notebank-0.5.0.tgz.sha256
+shasum -a 256 -c wechat-notebank-0.5.0.tgz.sha256
+npm install -g --prefix "$HOME/.local" ./wechat-notebank-0.5.0.tgz
 ALSKAI_NOTEBANK="$HOME/.local/bin/alskai-notebank"
 ```
 
@@ -115,7 +115,7 @@ ALSKAI_NOTEBANK="$HOME/.local/bin/alskai-notebank"
 Windows 上从固定 Release 单行安装（npm 全局目录在当前用户配置下，无需管理员权限）：
 
 ```powershell
-npm install -g "https://github.com/Albert-Lsk/wechat-notebank/releases/download/v0.4.3/wechat-notebank-0.4.3.tgz"
+npm install -g "https://github.com/Albert-Lsk/wechat-notebank/releases/download/v0.5.0/wechat-notebank-0.5.0.tgz"
 ```
 
 安装后运行 `alskai-notebank --version` 验证。
@@ -148,7 +148,7 @@ rm -f "$HOME/.local/bin/alskai-notebank" "$HOME/.local/bin/wechat-notebank"
 你也可以把下面这段原样发给具备终端权限的 Agent：
 
 ```text
-请阅读 https://github.com/Albert-Lsk/wechat-notebank 的 README，帮我安装或更新固定的 v0.4.3 版本。先确认当前设备是 macOS Apple Silicon，并检查 Node.js 20+、npm 和 Google Chrome；不要使用 sudo，不要从 main 安装，也不要修改 shell 配置。把固定 Release 资产安装到当前用户的 ~/.local，并始终用 ~/.local/bin/alskai-notebank 调用工具。询问我要安装 Codex、Claude Code 还是两者，然后先运行 setup --dry-run --json 展示影响，经我确认后执行 setup --json，再运行 doctor --json 验证。最后提醒我重启对应 Agent。安装完成后需要重启 Agent 会话，Skill 才会被发现（setup 成功时会返回 restartRequired: true）。若固定 Release 尚未发布，停止安装并明确告诉我，不要改用其他来源。
+请阅读 https://github.com/Albert-Lsk/wechat-notebank 的 README，帮我安装或更新固定的 v0.5.0 版本。先确认当前设备是 macOS Apple Silicon，并检查 Node.js 20+、npm 和 Google Chrome；不要使用 sudo，不要从 main 安装，也不要修改 shell 配置。把固定 Release 资产安装到当前用户的 ~/.local，并始终用 ~/.local/bin/alskai-notebank 调用工具。询问我要安装 Codex、Claude Code 还是两者，然后先运行 setup --dry-run --json 展示影响，经我确认后执行 setup --json，再运行 doctor --json 验证。最后提醒我重启对应 Agent。安装完成后需要重启 Agent 会话，Skill 才会被发现（setup 成功时会返回 restartRequired: true）。若固定 Release 尚未发布，停止安装并明确告诉我，不要改用其他来源。
 ```
 
 ### 安装排障
@@ -171,7 +171,7 @@ rm -f "$HOME/.local/bin/alskai-notebank" "$HOME/.local/bin/wechat-notebank"
 npm registry 通道的包名就是 `wechat-notebank`，始终带固定版本号安装，升级时换版本号重跑即可：
 
 ```bash
-npm install -g wechat-notebank@0.4.3
+npm install -g wechat-notebank@0.5.0
 ```
 
 ### 当前版本边界
@@ -248,6 +248,7 @@ $HOME\WeChatArticles
 | `alskai-notebank init --scope project --archive-path <folder>` | 设置当前项目覆盖配置 |
 | `alskai-notebank setup --agents <targets> [--dry-run] --json` | 安装或更新指定 Agent 集成 |
 | `alskai-notebank doctor --json` | 只读诊断环境、CLI、Skill、配置与加工包完整性 |
+| `alskai-notebank search <文章链接或合集链接> [--limit N] [--json]` | 列出这篇文章所属合集里的文章，即作者的往期文章（只读） |
 | `alskai-notebank search <公众号名或专栏URL> [--source sogou|mirror] [--limit N] [--account <name>] [--json]` | 从搜狗或今天看啥镜像发现文章（只读） |
 | `alskai-notebank import-rss <feed-url> [--limit N] [--allow-local] [--json]` | 读取 RSS/Atom/JSON Feed 订阅源，枚举文章列表（只读，不落盘） |
 | `alskai-notebank pack create --source <file> --manifest <manifest.json> --json` | 创建或修订待审核加工包 |
@@ -275,9 +276,37 @@ wechat-notebank import <file.xlsx> [--no-images]
 ### 文章发现：`search`
 
 `search` 只负责发现文章，不会自动归档或写入知识库。它返回可直接交给
-`fetch` 的 `mp.weixin.qq.com` 直链；建议始终使用 `--json`，先让用户挑选条目，再逐条归档。
+`fetch` / `import` 的 `mp.weixin.qq.com` 直链。
 
-最近文章默认使用搜狗（单页最多 10 条）：
+#### 作者的往期文章：从一篇文章找到合集
+
+手里有这个作者的任意一篇文章，就能列出它所属合集里的全部文章，再批量保存：
+
+```bash
+# 1. 列出往期文章，存成一份清单（进度提示不会写进文件）
+alskai-notebank search "https://mp.weixin.qq.com/s/xxxx" --limit 300 > 作者.md
+
+# 2. 打开 作者.md 删掉不想要的行，然后批量保存；存过的会自动跳过
+alskai-notebank import 作者.md
+```
+
+命令会先显示公众号名称和原始 ID，再列出每篇的标题、发布日期和直链。也可以直接给合集页的链接
+（`https://mp.weixin.qq.com/mp/appmsgalbum?__biz=…&album_id=…`）。默认列 100 篇，`--limit` 最多 1000；
+每翻一页（20 篇）停 3 秒，249 篇的合集实测约 45 秒。
+
+要知道的限制：
+
+- 合集是作者自己整理的，只包含作者放进去的文章，不等于这个公众号的全部历史。
+- 一篇文章只能带出它自己所属的合集。作者有多个合集时，换一篇别的合集里的文章再跑一次。
+- 文章没有被放进任何合集时，命令只会显示公众号信息，列表为空。
+- 只读公开页面，不登录。接口异常时立即停止并报 `SEARCH_UNAVAILABLE`，已经列出的条目照常返回。
+
+#### 搜狗与今天看啥
+
+> 截至 v0.5.0（2026-12-03 实测），这两个数据源都返回 `SEARCH_UNAVAILABLE`：今天看啥改版后专栏页不再给出文章链接，
+> 搜狗对自动化访问返回空页面。命令保留，恢复时间未知；找往期文章请先用上面的合集方式。
+
+最近文章使用搜狗（单页最多 10 条），建议加 `--json`：
 
 ```bash
 alskai-notebank search "饼干哥哥AGI" --source sogou --limit 3 --json
@@ -291,8 +320,8 @@ alskai-notebank search \
   --source mirror --limit 100 --json
 ```
 
-输入 `jintiankansha.me` 专栏地址时会自动选择 `mirror`，其他输入默认选择
-`sogou`；也可以显式传 `--source`。搜狗支持 `--account <公众号名>` 精确过滤。
+输入 `mp.weixin.qq.com` 链接时自动选择 `album`，输入 `jintiankansha.me` 专栏地址时自动选择 `mirror`，
+其他输入默认选择 `sogou`；也可以显式传 `--source`。搜狗支持 `--account <公众号名>` 精确过滤。
 返回条目的 `resolved:false` 表示暂时无法还原微信直链，不能把镜像的 `rawLink`
 当作归档地址。镜像站直链还原受登录墙限制，当前主要价值是发现历史文章标题；拿到标题后，
 可改用 sogou 按标题搜索微信直链再归档。工具不会登录或绕过镜像站访问控制。搜狗触发验证码后

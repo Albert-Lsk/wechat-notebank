@@ -1,7 +1,15 @@
 import puppeteer, { LaunchOptions } from 'puppeteer-core';
 import { SearchArgs, SearchSource } from '../lib/cli';
 import { CommandError, getErrorMessage } from '../lib/command-error';
-import { BROWSER_USER_AGENT, buildBrowserLaunchOptions } from '../lib/parser';
+import { BROWSER_USER_AGENT, buildBrowserLaunchOptions, fetchArticleHtml } from '../lib/parser';
+import {
+  AlbumPage,
+  AlbumRef,
+  buildAlbumApiUrl,
+  parseAccountFromArticleHtml,
+  parseAlbumPage,
+  parseAlbumUrl,
+} from '../lib/album';
 import {
   detectAntispider,
   hasSogouResultPageSkeleton,
@@ -15,7 +23,7 @@ import {
   isMirrorColumnUrl,
   parseColumnPage,
 } from '../lib/mirror';
-import { assertSafeArticleUrl } from '../lib/url';
+import { assertSafeArticleUrl, wechatArticleKey } from '../lib/url';
 
 const DEFAULT_SEARCH_INTERVAL_MS = 3000;
 const DEFAULT_RESOLVE_TIMEOUT_MS = 10000;
@@ -55,6 +63,9 @@ export interface SearchCommandResult {
   intervalMs: number;
   /** 仅 mirror 源输出。 */
   columnUrl?: string;
+  /** 仅 album 源输出：公众号身份，以及列出来的每个合集。 */
+  accountInfo?: { name: string | null; biz: string | null; ghId: string | null };
+  albums?: { id: string; title: string | null; total: number | null }[];
   items: SearchResultItem[];
 }
 
@@ -74,10 +85,14 @@ export async function searchCommand(args: SearchArgs): Promise<SearchCommandOutc
     'WECHAT_NOTEBANK_SEARCH_INTERVAL_MS',
     DEFAULT_SEARCH_INTERVAL_MS
   );
-  const log: ProgressLog = args.json ? console.error : console.log;
+  // album 源的进度一律走 stderr：用户常把列表重定向进文件再交给 import，文件里只留标题和链接
+  const log: ProgressLog = args.json || args.source === 'album' ? console.error : console.log;
 
   if (args.source === 'mirror') {
     return searchMirror(args, intervalMs, log);
+  }
+  if (args.source === 'album') {
+    return searchAlbum(args, intervalMs, log);
   }
   return searchSogou(args, intervalMs, log);
 }
@@ -250,6 +265,125 @@ async function searchMirror(
   }
 
   return { result };
+}
+
+/**
+ * album 源：输入一篇文章的链接（读出公众号身份和这篇文章所属的合集），或直接给合集链接；
+ * 再逐页读合集的公开列表接口。只读公开页面，不登录；翻页之间按 intervalMs 节流。
+ */
+async function searchAlbum(
+  args: SearchArgs,
+  intervalMs: number,
+  log: ProgressLog
+): Promise<SearchCommandOutcome> {
+  const result: SearchCommandResult = { ...baseResult(args, intervalMs), albums: [] };
+  const refs: AlbumRef[] = [];
+  let accountName: string | null = null;
+
+  const direct = parseAlbumUrl(args.query);
+  if (direct) {
+    refs.push(direct);
+    result.accountInfo = { name: null, biz: direct.biz, ghId: null };
+  } else {
+    log(`📥 正在读取文章，查找公众号和合集: ${args.query}`);
+    let html: string;
+    try {
+      html = await fetchArticleHtml(args.query);
+    } catch (error) {
+      throw new CommandError('SEARCH_UNAVAILABLE', `文章页面获取失败: ${getErrorMessage(error)}`);
+    }
+    const account = parseAccountFromArticleHtml(html);
+    if (!account.biz) {
+      throw new CommandError(
+        'SEARCH_UNAVAILABLE',
+        '没能从这个页面读出公众号信息（可能不是公众号文章，或文章已失效、被要求验证）'
+      );
+    }
+    accountName = account.name;
+    result.accountInfo = { name: account.name, biz: account.biz, ghId: account.ghId };
+    refs.push(...account.albumIds.map((albumId) => ({ biz: account.biz as string, albumId })));
+    log(`👤 公众号: ${account.name ?? '未知'}${account.ghId ? `（${account.ghId}）` : ''}`);
+    if (refs.length === 0) {
+      log('ℹ️  这篇文章没有被作者放进任何合集，无法从公开页面列出这个公众号的其他文章。可以换一篇带合集的文章再试');
+      return { result };
+    }
+  }
+
+  const seen = new Set<string>();
+  let requests = 0;
+  try {
+    for (const ref of refs) {
+      let next: AlbumPage['next'] = null;
+      let recorded = false;
+      do {
+        if (result.items.length >= args.limit) {
+          break;
+        }
+        if (requests++ > 0) {
+          await sleep(intervalMs);
+        }
+        const page = await fetchAlbumPage(ref, next);
+        if (!recorded) {
+          recorded = true;
+          result.albums?.push({ id: ref.albumId, title: page.title, total: page.total });
+          log(`📚 合集: ${page.title ?? ref.albumId}${page.total !== null ? `（共 ${page.total} 篇）` : ''}`);
+        }
+        for (const article of page.articles) {
+          const sourceUrl = toResolvedWeixinUrl(article.url);
+          const key = sourceUrl ? wechatArticleKey(sourceUrl) : null;
+          if (!sourceUrl || !key || seen.has(key) || result.items.length >= args.limit) {
+            continue;
+          }
+          seen.add(key);
+          result.items.push({
+            title: article.title,
+            account: accountName,
+            pubDate: article.pubDate,
+            sourceUrl,
+            resolved: true,
+          });
+        }
+        next = page.next;
+      } while (next);
+    }
+  } catch (error) {
+    // 翻到一半接口出错：已经列出的条目照常返回，沿用 partial 信封
+    const commandError = error instanceof CommandError
+      ? error
+      : new CommandError('SEARCH_UNAVAILABLE', getErrorMessage(error));
+    if (result.items.length === 0) {
+      throw commandError;
+    }
+    return { result, error: commandError };
+  }
+
+  const listedAll = (result.albums ?? []).reduce((sum, album) => sum + (album.total ?? 0), 0);
+  if (result.items.length >= args.limit && listedAll > result.items.length) {
+    log(`ℹ️  合集里共约 ${listedAll} 篇，本次只列出 ${result.items.length} 篇；加 --limit ${Math.min(listedAll, 1000)} 可以列出更多`);
+  }
+  return { result };
+}
+
+/** 合集列表接口必须 200 且结构正确，否则视为数据源不可用（区别于“合集是空的”）。 */
+async function fetchAlbumPage(ref: AlbumRef, next: AlbumPage['next']): Promise<AlbumPage> {
+  let body: string;
+  try {
+    const response = await globalThis.fetch(buildAlbumApiUrl(ref, next), {
+      headers: { 'User-Agent': BROWSER_USER_AGENT, Referer: `https://${WEIXIN_ARTICLE_HOST}/` },
+      signal: AbortSignal.timeout(MIRROR_FETCH_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    body = await response.text();
+  } catch (error) {
+    throw new CommandError('SEARCH_UNAVAILABLE', `合集列表获取失败: ${getErrorMessage(error)}`);
+  }
+  try {
+    return parseAlbumPage(body);
+  } catch (error) {
+    throw new CommandError('SEARCH_UNAVAILABLE', getErrorMessage(error));
+  }
 }
 
 /** 关键词 → 专栏 URL 的便利路径：搜狗搜 site:jintiankansha.me，逐条还原出专栏地址。 */

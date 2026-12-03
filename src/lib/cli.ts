@@ -15,7 +15,7 @@ export interface ImportArgs {
   noImages?: boolean;
 }
 
-export type SearchSource = 'sogou' | 'mirror';
+export type SearchSource = 'sogou' | 'mirror' | 'album';
 
 export interface SearchArgs {
   query: string;
@@ -536,8 +536,8 @@ export function parseImportArgs(args: string[]): ImportArgs {
 }
 
 /**
- * search 源路由：显式 --source 优先；输入是今天看啥域名时自动走 mirror；
- * 其余（公众号名等关键词）默认 sogou。
+ * search 源路由：显式 --source 优先；输入是公众号文章或合集链接时走 album，
+ * 是今天看啥域名时走 mirror；其余（公众号名等关键词）默认 sogou。
  */
 function resolveSearchSource(
   query: string,
@@ -549,6 +549,9 @@ function resolveSearchSource(
 
   try {
     const hostname = new URL(query).hostname.toLowerCase();
+    if (hostname === 'mp.weixin.qq.com') {
+      return 'album';
+    }
     if (hostname === 'jintiankansha.me' || hostname === 'www.jintiankansha.me') {
       return 'mirror';
     }
@@ -576,8 +579,8 @@ export function parseSearchArgs(args: string[]): SearchArgs {
 
     if (option === '--source') {
       const value = args[i + 1];
-      if (value !== 'sogou' && value !== 'mirror') {
-        throw new Error('--source requires sogou or mirror');
+      if (value !== 'sogou' && value !== 'mirror' && value !== 'album') {
+        throw new Error('--source requires sogou, mirror or album');
       }
       source = value;
       i++;
@@ -617,12 +620,15 @@ export function parseSearchArgs(args: string[]): SearchArgs {
   }
 
   if (!query) {
-    throw new Error('请提供公众号名称或今天看啥专栏链接');
+    throw new Error('请提供公众号文章链接、合集链接、公众号名称或今天看啥专栏链接');
   }
 
   const resolvedSource = resolveSearchSource(query, source);
-  // 搜狗单页 10 条不翻页，mirror 上限 100（spec 安全底线）。
-  const maxLimit = resolvedSource === 'sogou' ? 10 : 100;
+  if (resolvedSource === 'album' && resolveSearchSource(query, undefined) !== 'album') {
+    throw new Error('album 源需要一个公众号文章链接或合集链接（mp.weixin.qq.com）');
+  }
+  // 搜狗单页 10 条不翻页，mirror 上限 100（spec 安全底线）；合集缺省 100，上限 1000。
+  const maxLimit = resolvedSource === 'sogou' ? 10 : resolvedSource === 'album' ? ALBUM_MAX_LIMIT : 100;
   if (limit !== undefined && (limit < 1 || limit > maxLimit)) {
     throw new Error(`--limit 必须在 1 到 ${maxLimit} 之间（${resolvedSource} 源）`);
   }
@@ -630,11 +636,13 @@ export function parseSearchArgs(args: string[]): SearchArgs {
   return {
     query,
     source: resolvedSource,
-    limit: limit ?? maxLimit,
+    limit: limit ?? Math.min(maxLimit, 100),
     ...(account ? { account } : {}),
     json,
   };
 }
+
+const ALBUM_MAX_LIMIT = 1000;
 
 /** import-rss 缺省取最近 20 条，上限 100（spec 安全底线）。 */
 export const IMPORT_RSS_DEFAULT_LIMIT = 20;
