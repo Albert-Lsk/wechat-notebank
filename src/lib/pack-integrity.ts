@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 import * as fs from 'fs-extra';
-import matter from 'gray-matter';
+import matter from './frontmatter';
 import * as path from 'path';
 import { computeSourceId } from './pack-manifest';
 import {

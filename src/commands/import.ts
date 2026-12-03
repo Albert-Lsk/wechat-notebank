@@ -2,6 +2,7 @@ import { archiveArticle } from './fetch';
 import { ArchiveRow, ImportItemResult, importText, importWorkbook } from '../lib/importer';
 import { findArticleBySourceUrl, withSourceUrlLock } from '../lib/storage';
 import { readConfig } from '../lib/config';
+import { withSharedBrowser } from '../lib/parser';
 import { CommandError, getErrorMessage } from '../lib/command-error';
 import { resolveArchivePath } from './fetch';
 import * as path from 'path';
@@ -96,9 +97,9 @@ export async function importCommand(
 
   let summary;
   try {
-    summary = filePath
-      ? await importWorkbook(filePath, archiveRow, { collectItems: true })
-      : await importText(options.text || '', archiveRow, { collectItems: true });
+    summary = await withSharedBrowser(() => filePath
+      ? importWorkbook(filePath, archiveRow, { collectItems: true })
+      : importText(options.text || '', archiveRow, { collectItems: true }));
   } catch (error) {
     throw error instanceof CommandError
       ? error

@@ -1,10 +1,11 @@
 import * as cheerio from 'cheerio';
-import puppeteer, { LaunchOptions } from 'puppeteer-core';
+import type { Browser, LaunchOptions, Page } from 'puppeteer-core';
 import { ParseResult, ArticleMeta } from '../types';
 import { assertSafeArticleUrl } from './url';
 
 const DEFAULT_NAVIGATION_TIMEOUT_MS = 60000;
 const DEFAULT_CONTENT_TIMEOUT_MS = 30000;
+const LOADED_GRACE_MS = 3000;
 
 /** 与真实浏览器一致的 UA，fetch / search / 图片下载共用，避免各入口各自漂移。 */
 export const BROWSER_USER_AGENT =
@@ -43,6 +44,7 @@ interface ArticleBrowserPage {
     options: { waitUntil: 'domcontentloaded'; timeout: number }
   ): Promise<unknown>;
   waitForSelector(selector: string, options: { timeout: number }): Promise<unknown>;
+  waitForFunction?(pageFunction: string, options: { timeout: number }): Promise<unknown>;
   content(): Promise<string>;
 }
 
@@ -53,10 +55,12 @@ interface ArticleBrowserPage {
 export async function fetchArticleHtml(url: string): Promise<string> {
   assertSafeArticleUrl(url);
 
-  const browser = await puppeteer.launch(buildBrowserLaunchOptions());
+  const shared = sharedBrowserDepth > 0;
+  const browser = await (shared ? (sharedBrowser ??= launchBrowser()) : launchBrowser());
+  let page: Page | undefined;
 
   try {
-    const page = await browser.newPage();
+    page = await browser.newPage();
 
     // 设置 User-Agent
     await page.setUserAgent(BROWSER_USER_AGENT);
@@ -68,7 +72,39 @@ export async function fetchArticleHtml(url: string): Promise<string> {
 
     return await fetchArticleHtmlFromPage(page, url);
   } finally {
-    await browser.close();
+    if (!shared) {
+      await browser.close();
+    } else if (browser.connected === false) {
+      sharedBrowser = null; // 浏览器中途挂了：下一篇重新启动，不让整批跟着失败
+    } else {
+      await page?.close().catch(() => {});
+    }
+  }
+}
+
+let sharedBrowser: Promise<Browser> | null = null;
+let sharedBrowserDepth = 0;
+
+async function launchBrowser(): Promise<Browser> {
+  const { default: puppeteer } = await import('puppeteer-core'); // 真要开浏览器时才加载
+  return puppeteer.launch(buildBrowserLaunchOptions());
+}
+
+/**
+ * 批量归档时让 action 里的所有 fetchArticleHtml 共用一个浏览器，省掉每篇约 2 秒的启动；
+ * 第一次真的要抓文章时才启动，全部跳过的批次不会开浏览器。
+ */
+export async function withSharedBrowser<T>(action: () => Promise<T>): Promise<T> {
+  sharedBrowserDepth += 1;
+  try {
+    return await action();
+  } finally {
+    sharedBrowserDepth -= 1;
+    if (sharedBrowserDepth === 0 && sharedBrowser) {
+      const browser = sharedBrowser;
+      sharedBrowser = null;
+      await browser.then((instance) => instance.close()).catch(() => {});
+    }
   }
 }
 
@@ -91,11 +127,17 @@ export async function fetchArticleHtmlFromPage(
   }
 
   // 微信文章的图片和统计请求可能很久不结束；正文出现后即可解析。
-  await page.waitForSelector('#js_content', {
-    timeout: readPositiveIntegerEnv('WECHAT_NOTEBANK_CONTENT_TIMEOUT_MS', DEFAULT_CONTENT_TIMEOUT_MS),
-  }).catch(() => {
+  // 正文在首屏 HTML 里：页面加载完成后再宽限几秒还没有，就是错误页或验证页，不必等满超时。
+  const timeout = readPositiveIntegerEnv('WECHAT_NOTEBANK_CONTENT_TIMEOUT_MS', DEFAULT_CONTENT_TIMEOUT_MS);
+  const found = page.waitForSelector('#js_content', { timeout }).catch(() => {
     // 继续返回页面内容，让解析层给出统一的文章结构错误。
   });
+  const loadedWithoutContent = page.waitForFunction
+    ? page.waitForFunction('document.readyState === "complete"', { timeout })
+      .then(() => new Promise<void>((resolve) => setTimeout(resolve, LOADED_GRACE_MS).unref()))
+      .catch(() => found)
+    : found;
+  await Promise.race([found, loadedWithoutContent]);
 
   return await page.content();
 }

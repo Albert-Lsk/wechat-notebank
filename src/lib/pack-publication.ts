@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import matter from 'gray-matter';
+import matter from './frontmatter';
 import { AtomicNote, Material } from './pack-manifest';
 import { toWikiPath } from './pack-paths';
 import { PackState, PublishedOutput } from './pack-state';

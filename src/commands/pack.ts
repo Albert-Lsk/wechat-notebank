@@ -1,6 +1,6 @@
 import * as fs from 'fs-extra';
 import * as path from 'path';
-import matter from 'gray-matter';
+import matter from '../lib/frontmatter';
 import { PackCreateArgs } from '../lib/cli';
 import { CommandError, getErrorMessage } from '../lib/command-error';
 import { FOLDER_L1, withSourceUrlLock } from '../lib/storage';

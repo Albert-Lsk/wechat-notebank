@@ -3,6 +3,13 @@ const Module = require('module');
 
 const originalLoad = Module._load;
 
+// 记录浏览器启动次数，供“批量导入共用一个浏览器”的测试断言
+function logLaunch() {
+  if (process.env.WECHAT_NOTEBANK_TEST_LAUNCH_LOG) {
+    fs.appendFileSync(process.env.WECHAT_NOTEBANK_TEST_LAUNCH_LOG, 'x');
+  }
+}
+
 function readJsonMap(envName) {
   const raw = process.env[envName];
   if (!raw) {
@@ -32,7 +39,7 @@ Module._load = function loadWithMockedPuppeteer(request, parent, isMain) {
   return {
     __esModule: true,
     default: {
-      launch: async () => ({
+      launch: async () => (logLaunch(), {
         newPage: async () => {
           let currentUrl = '';
           return {
@@ -60,8 +67,10 @@ Module._load = function loadWithMockedPuppeteer(request, parent, isMain) {
               }
               return fs.readFileSync(resolveHtmlFile(currentUrl), 'utf8');
             },
+            close: async () => {},
           };
         },
+        connected: true,
         close: async () => {},
       }),
     },

@@ -124,11 +124,6 @@ export function assertMirrorColumnUrl(rawUrl: string): URL {
   return parsed;
 }
 
-// 给编排层保留语义相近的别名，避免各命令重复实现 host/path 校验。
-export const isValidMirrorColumnUrl = isMirrorColumnUrl;
-export const validateMirrorColumnUrl = assertMirrorColumnUrl;
-export const assertValidMirrorColumnUrl = assertMirrorColumnUrl;
-
 function resolveMirrorArticleUrl(href: string | undefined, baseUrl: string): string | null {
   if (!href) {
     return null;

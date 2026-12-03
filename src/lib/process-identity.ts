@@ -20,7 +20,9 @@ export async function getProcessIdentity(
   options: { fresh?: boolean } = {}
 ): Promise<ProcessIdentityResult> {
   const cached = processIdentityCache.get(pid);
-  if (!options.fresh && cached && cached.expiresAt > Date.now()) {
+  // 自己的启动时间不会变，查到一次就一直用；别的 pid 可能被系统复用，只缓存 1 秒
+  const ownIdentityKnown = pid === process.pid && cached?.result.status === 'found';
+  if (!options.fresh && cached && (ownIdentityKnown || cached.expiresAt > Date.now())) {
     return cached.result;
   }
 

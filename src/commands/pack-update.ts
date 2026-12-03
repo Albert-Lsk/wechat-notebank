@@ -1,5 +1,5 @@
 import * as fs from 'fs-extra';
-import matter from 'gray-matter';
+import matter from '../lib/frontmatter';
 import * as path from 'path';
 import { PackUpdateArgs } from '../lib/cli';
 import { CommandError, getErrorMessage } from '../lib/command-error';

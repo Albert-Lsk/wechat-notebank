@@ -1,4 +1,4 @@
-import matter from 'gray-matter';
+import matter from './frontmatter';
 import { InitialManifest, PackManifest } from './pack-manifest';
 import { CommandError } from './command-error';
 

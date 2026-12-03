@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 
-import { initCommand } from './commands/init';
-import { fetchCommand } from './commands/fetch';
-import { importCommand } from './commands/import';
-import { searchCommand } from './commands/search';
-import { importRssCommand } from './commands/import-rss';
-import { setupCommand } from './commands/setup';
-import { doctorCommand } from './commands/doctor';
-import { createPackCommand } from './commands/pack';
-import { approvePackCommand } from './commands/pack-approve';
-import { updatePackCommand } from './commands/pack-update';
-import { rejectPackCommand } from './commands/pack-reject';
-import { revokePackCommand } from './commands/pack-revoke';
+// 命令按需加载：--version / --help / doctor 不必为 Chrome 驱动、Excel 解析这些重依赖付启动时间
+const initCommand: typeof import('./commands/init').initCommand = (...args) => require('./commands/init').initCommand(...args);
+const fetchCommand: typeof import('./commands/fetch').fetchCommand = (...args) => require('./commands/fetch').fetchCommand(...args);
+const importCommand: typeof import('./commands/import').importCommand = (...args) => require('./commands/import').importCommand(...args);
+const searchCommand: typeof import('./commands/search').searchCommand = (...args) => require('./commands/search').searchCommand(...args);
+const importRssCommand: typeof import('./commands/import-rss').importRssCommand = (...args) => require('./commands/import-rss').importRssCommand(...args);
+const setupCommand: typeof import('./commands/setup').setupCommand = (...args) => require('./commands/setup').setupCommand(...args);
+const doctorCommand: typeof import('./commands/doctor').doctorCommand = (...args) => require('./commands/doctor').doctorCommand(...args);
+const createPackCommand: typeof import('./commands/pack').createPackCommand = (...args) => require('./commands/pack').createPackCommand(...args);
+const approvePackCommand: typeof import('./commands/pack-approve').approvePackCommand = (...args) => require('./commands/pack-approve').approvePackCommand(...args);
+const updatePackCommand: typeof import('./commands/pack-update').updatePackCommand = (...args) => require('./commands/pack-update').updatePackCommand(...args);
+const rejectPackCommand: typeof import('./commands/pack-reject').rejectPackCommand = (...args) => require('./commands/pack-reject').rejectPackCommand(...args);
+const revokePackCommand: typeof import('./commands/pack-revoke').revokePackCommand = (...args) => require('./commands/pack-revoke').revokePackCommand(...args);
 import { configExists } from './lib/config';
 import {
   isJsonOutputRequested,

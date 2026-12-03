@@ -6,6 +6,7 @@ import { assertSafeArticleUrl } from './url';
 const DEFAULT_IMAGE_TIMEOUT_MS = 30_000;
 const MAX_REDIRECTS = 3;
 const IMAGE_REFERER = 'https://mp.weixin.qq.com/';
+const IMAGE_CONCURRENCY = 6; // 和浏览器对单个域名的并发连接数一致
 const IMAGE_USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
@@ -30,29 +31,33 @@ export async function localizeImages(
   // isDocument=false 保留调用方传入的 HTML 片段，不凭空包裹 html/head/body。
   const $ = cheerio.load(contentHtml, null, false);
   const images = $('img[src]').toArray();
-  let total = 0;
+  // 空 src（例如内嵌公众号名片里没加载出来的头像）和 data: 内联图不是要下载的图片，不计入总数
+  const targets = images.filter((image) => {
+    const source = ($(image).attr('src') || '').trim();
+    return source !== '' && !/^data:/i.test(source);
+  });
+  const total = targets.length;
   let downloaded = 0;
-  let imageNumber = 0;
 
-  for (const image of images) {
-    const source = $(image).attr('src') || '';
-    if (/^data:/i.test(source.trim())) {
-      continue;
+  // 并发下载；编号按图片在正文里的顺序先定好，所以文件名和串行时完全一样。
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < targets.length) {
+      const index = next++;
+      const image = targets[index];
+      const local = await downloadImage(
+        $(image).attr('src') || '',
+        assetsDirAbsPath,
+        assetsDirName,
+        index + 1
+      );
+      if (local) {
+        $(image).attr('src', local.relativePath);
+        downloaded += 1;
+      }
     }
-
-    total += 1;
-    imageNumber += 1;
-    const local = await downloadImage(
-      source,
-      assetsDirAbsPath,
-      assetsDirName,
-      imageNumber
-    );
-    if (local) {
-      $(image).attr('src', local.relativePath);
-      downloaded += 1;
-    }
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(IMAGE_CONCURRENCY, total) }, worker));
 
   if (downloaded === 0) {
     await removeEmptyDirectory(assetsDirAbsPath);

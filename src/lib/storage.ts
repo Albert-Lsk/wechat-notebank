@@ -1,7 +1,7 @@
 import * as fs from 'fs-extra';
 import { createHash, randomUUID } from 'crypto';
 import * as path from 'path';
-import matter from 'gray-matter';
+import matter from './frontmatter';
 import { ArticleMeta } from '../types';
 import { getProcessIdentity } from './process-identity';
 import { wechatArticleKey } from './url';
@@ -104,36 +104,85 @@ export async function articleExistsBySourceUrl(
   return (await findArticleBySourceUrl(archivePath, sourceUrl)) !== null;
 }
 
+// archivePath → (文件名 → 去重键)。只缓存读到了 sourceUrl 的文件：
+// 其他进程刚预留的空占位文件、没有 frontmatter 的笔记每次都重读，避免把“还没写完”记成“没有”。
+const sourceKeyCache = new Map<string, Map<string, string>>();
+const FRONTMATTER_HEAD_BYTES = 4096;
+
 export async function findArticleBySourceUrl(
   archivePath: string,
   sourceUrl: string
 ): Promise<string | null> {
-  if (!(await fs.pathExists(archivePath))) {
+  let entries: string[];
+  try {
+    entries = await fs.readdir(archivePath);
+  } catch {
     return null;
   }
 
   const key = wechatArticleKey(sourceUrl);
-  const entries = await fs.readdir(archivePath);
+  let cache = sourceKeyCache.get(archivePath);
+  if (!cache) {
+    cache = new Map();
+    sourceKeyCache.set(archivePath, cache);
+  }
+
+  // 每次都重新列目录，所以别的进程新增或删除的文件都看得到；
+  // ponytail: 已缓存文件的 sourceUrl 在本进程运行期间被人手改成另一篇时不会察觉，真遇到再按 mtime 失效
   for (const entry of entries) {
     if (path.extname(entry).toLowerCase() !== '.md') {
       continue;
     }
 
     const filePath = path.join(archivePath, entry);
-    const stat = await fs.stat(filePath);
-    if (!stat.isFile()) {
-      continue;
+    let existing = cache.get(entry);
+    if (existing === undefined || existing === key) {
+      // 没缓存的要读；命中的再读一次，确认文件没被改掉或删掉
+      const fresh = await readSourceKey(filePath);
+      if (fresh === null) {
+        cache.delete(entry);
+        continue;
+      }
+      cache.set(entry, fresh);
+      existing = fresh;
     }
-
-    const fileContent = await fs.readFile(filePath, 'utf-8');
-    const parsed = matter(fileContent);
-    const existing = parsed.data?.sourceUrl;
-    if (typeof existing === 'string' && wechatArticleKey(existing) === key) {
+    if (existing === key) {
       return filePath;
     }
   }
 
   return null;
+}
+
+// frontmatter 在文件最前面，只读文件头；头部没读到结束标记时才读整个文件。
+async function readSourceKey(filePath: string): Promise<string | null> {
+  let text: string;
+  try {
+    const handle = await fs.promises.open(filePath, 'r');
+    try {
+      const buffer = Buffer.alloc(FRONTMATTER_HEAD_BYTES);
+      const { bytesRead } = await handle.read(buffer, 0, FRONTMATTER_HEAD_BYTES, 0);
+      text = buffer.toString('utf-8', 0, bytesRead);
+      const end = text.startsWith('---') ? text.indexOf('\n---', 3) : -1;
+      if (end !== -1) {
+        text = text.slice(0, end + 4);
+      } else if (bytesRead === FRONTMATTER_HEAD_BYTES) {
+        text = await handle.readFile('utf-8'); // 按位置读不移动文件指针，这里是从头读整个文件
+      }
+    } finally {
+      await handle.close();
+    }
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'EISDIR' || code === 'ENOENT') {
+      return null; // 名字像文章的目录，或刚被删掉
+    }
+    throw error;
+  }
+
+  // frontmatter 损坏时让它抛出去：读不出来源就无法保证不重复存档，宁可失败
+  const existing: unknown = matter(text).data?.sourceUrl;
+  return typeof existing === 'string' ? wechatArticleKey(existing) : null;
 }
 
 export async function withSourceUrlLock<T>(

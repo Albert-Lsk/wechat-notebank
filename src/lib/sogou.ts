@@ -56,14 +56,6 @@ export function hasSogouResultPageSkeleton(html: string): boolean {
   return RESULT_PAGE_SKELETON_SELECTORS.some((selector) => $(selector).length > 0);
 }
 
-/** 语义更明确的别名，供编排层按布尔判据直接调用。 */
-export const detectSogouResultPageSkeleton = hasSogouResultPageSkeleton;
-
-// Keep the shorter names available for command code and downstream callers;
-// all aliases intentionally share the same pure predicate.
-export const hasSogouResultSkeleton = hasSogouResultPageSkeleton;
-export const isSogouResultPage = hasSogouResultPageSkeleton;
-
 /**
  * 返回结果页骨架与条目数量，避免调用方重复解析 HTML。
  */
@@ -72,18 +64,6 @@ export function inspectSogouResultPage(html: string): SogouResultPageInspection 
   return {
     hasSkeleton: RESULT_PAGE_SKELETON_SELECTORS.some((selector) => $(selector).length > 0),
     itemCount: $(RESULT_ITEM_SELECTOR).length,
-  };
-}
-
-/** 兼容喜欢「parse page」命名的调用方；结果数组仍由 parseSogouResults 返回。 */
-export function parseSogouPage(html: string, baseUrl = SOGOU_BASE_URL): {
-  hasSkeleton: boolean;
-  items: SogouResult[];
-} {
-  const inspection = inspectSogouResultPage(html);
-  return {
-    hasSkeleton: inspection.hasSkeleton,
-    items: parseSogouResults(html, baseUrl),
   };
 }
 
@@ -144,9 +124,6 @@ export function detectAntispider(url: string, html: string): boolean {
   // Sogou challenge signals, not generic words such as "security".
   return /VerifyCode|验证码|seccode|antispider/i.test(htmlText);
 }
-
-/** 兼容旧命名；新代码优先使用 detectAntispider。 */
-export const isSogouAntispider = detectAntispider;
 
 function absolutizeLink(href: string, baseUrl: string): string {
   try {

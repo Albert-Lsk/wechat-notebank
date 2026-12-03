@@ -1,6 +1,5 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import * as XLSX from 'xlsx';
 import { extractWechatArticleUrls, looksLikeWechatArticleUrl } from './url';
 import { CommandError, CommandErrorCode, getErrorMessage } from './command-error';
 
@@ -192,6 +191,7 @@ async function importRows(
 }
 
 function readImportRows(filePath: string): RawImportRow[] {
+  const XLSX: typeof import('xlsx') = require('xlsx'); // 读表格时才加载
   const workbook = XLSX.readFile(filePath);
   const firstSheetName = workbook.SheetNames[0];
   if (!firstSheetName) {

@@ -5,7 +5,6 @@ const {
   parseSogouResults,
   detectAntispider,
   hasSogouResultPageSkeleton,
-  detectSogouResultPageSkeleton,
   inspectSogouResultPage,
 } = require('../dist/lib/sogou');
 
@@ -46,7 +45,6 @@ assert.deepStrictEqual(
 );
 
 assert.strictEqual(hasSogouResultPageSkeleton(resultsHtml), true);
-assert.strictEqual(detectSogouResultPageSkeleton(resultsHtml), true);
 assert.deepStrictEqual(inspectSogouResultPage(resultsHtml), {
   hasSkeleton: true,
   itemCount: 3,
@@ -69,7 +67,6 @@ assert.deepStrictEqual(inspectSogouResultPage(emptyResultsHtml), {
 // unavailable signal, not a legitimate empty result.
 const changedHtml = '<html><body><div class="new-layout">No results</div></body></html>';
 assert.strictEqual(hasSogouResultPageSkeleton(changedHtml), false);
-assert.strictEqual(detectSogouResultPageSkeleton(changedHtml), false);
 assert.deepStrictEqual(inspectSogouResultPage(changedHtml), {
   hasSkeleton: false,
   itemCount: 0,

@@ -8,10 +8,6 @@ export interface ArticleMeta {
   tags: string[];
 }
 
-export interface Article extends ArticleMeta {
-  content: string;
-}
-
 export interface WechatNotebankConfig {
   name?: string;
   archivePath: string;
