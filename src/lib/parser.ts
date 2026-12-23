@@ -261,9 +261,18 @@ function cleanHtml(html: string): string {
   });
 
   normalizeCodeBlocks($);
+  replaceVideoPlayers($);
 
   // 保留段落和基本格式
   return $.html();
+}
+
+/** 渲染后的视频播放器整块换成一行占位，避免按钮文字混进正文。 */
+function replaceVideoPlayers($: cheerio.CheerioAPI): void {
+  $('.video_iframe:not(iframe)').each((_, player) => {
+    const duration = $(player).find('.js_total_time').first().text().trim();
+    $(player).replaceWith(`<p>${/[1-9]/.test(duration) ? `【视频 ${duration}】` : '【视频】'}</p>`);
+  });
 }
 
 function normalizeCodeBlocks($: cheerio.CheerioAPI): void {
