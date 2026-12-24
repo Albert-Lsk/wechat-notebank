@@ -57,7 +57,10 @@ jobs:
         with:
           name: release
           path: release
-      - run: gh release create "$TAG" release/* --prerelease --verify-tag --notes-from-tag --title "wechat-notebank $TAG"
+      - name: 创建预发布（重跑时沿用已有的）
+        run: gh release view "$TAG" || gh release create "$TAG" release/* --prerelease --verify-tag --notes-from-tag --title "wechat-notebank $TAG"
+      - name: 线上资产必须和这次运行的产物逐字节一致
+        run: gh release download "$TAG" --dir published && diff -r release published
       - run: bash scripts/verify-release.sh "$TAG"
       - run: gh release edit "$TAG" --prerelease=false --latest
 
