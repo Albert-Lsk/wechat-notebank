@@ -180,13 +180,13 @@ function checkPlatform(): DoctorCheck {
 
 function checkNode(): DoctorCheck {
   const version = process.versions.node;
-  const major = Number.parseInt(version.split('.')[0], 10);
-  return major >= 20
+  const [major, minor] = version.split('.').map(Number);
+  return major > 22 || (major === 22 && minor >= 12) // 与 package.json 的 engines.node 一致
     ? { id: 'node', status: 'passed', message: `Node.js ${version}` }
     : {
       id: 'node',
       status: 'failed',
-      message: `需要 Node.js 20+，当前为 ${version}`,
+      message: `需要 Node.js 22.12+，当前为 ${version}`,
       errorCode: 'NODE_VERSION_UNSUPPORTED',
     };
 }
@@ -203,7 +203,7 @@ function checkNpm(): DoctorCheck {
   return {
     id: 'npm',
     status: 'failed',
-    message: '未找到可用的 npm，请安装 Node.js 20+（包含 npm）',
+    message: '未找到可用的 npm，请安装 Node.js 22.12+（包含 npm）',
     errorCode: 'NPM_NOT_FOUND',
   };
 }
