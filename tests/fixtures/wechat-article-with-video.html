@@ -1,0 +1,30 @@
+<!-- 从真实文章的渲染后 DOM 裁剪：视频播放器整块挂在 span.video_iframe 里 -->
+<html>
+  <body>
+    <h1 id="activity-name">带视频的文章</h1>
+    <span id="js_name">测试号</span>
+    <em id="publish_time">2026-12-04</em>
+    <div id="js_content">
+      <p>欢迎分享、关注，继续往下看。</p>
+      <section><span class="video_iframe rich_pages js_mp_video_container_0">
+        <div class="subscription_info"><div class="account_subscription_tips">已关注</div></div>
+        <span class="opr_item_wrp"><span class="opr_item_text">重播</span></span>
+        <strong class="weui-half-screen-dialog__title">观看更多</strong>
+        <button class="mid_play_box"><span>，时长</span><span class="video_length">00:12</span></button>
+        <p class="video_length"><span class="total_time js_forward_total_time">0</span></p>
+        <div class="video_quick_play_msg">倍速播放中</div>
+        <div class="played_time js_now_play_time">00:00</div><span>/</span><div class="total_time js_total_time">00:12</div>
+        <div role="option" class="total_time js_total_time" style="display: none;">00:12</div>
+        <div class="js_video_poster"><video class="video_fill"> 您的浏览器不支持 video 标签 </video></div>
+        <p class="video_poster__info__title">继续观看</p>
+        <div class="icon_appmsg_tag">转载</div>
+      </span></section>
+      <p>两段视频之间的正文。</p>
+      <section><span class="video_iframe rich_pages js_mp_video_container_1">
+        <video> 您的浏览器不支持 video 标签 </video>
+        <p class="video_poster__info__title">继续观看</p>
+      </span></section>
+      <p>结尾。</p>
+    </div>
+  </body>
+</html>

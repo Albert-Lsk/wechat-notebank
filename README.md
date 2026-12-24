@@ -54,14 +54,14 @@ alskai-notebank "https://mp.weixin.qq.com/s/xxxxx" -o ~/WeChatArticles
 - 📅 自动按文章真实发布日期命名
 - 🏷️ 自动写入标题、作者、公众号、发布时间、原文链接等元数据
 - 🖼️ 归档时默认把正文图片下载到同名 `.assets` 目录，并输出真正的 Markdown + Frontmatter
-- 🔍 给一篇文章链接，列出作者合集里的往期文章，再交给 `import` 批量保存；也支持搜狗和今天看啥镜像
+- 🔍 给一篇文章链接，列出作者合集里的往期文章，再交给 `import` 批量保存（搜狗和今天看啥两个源目前不可用）
 - 📡 支持读取 RSS 2.0 / Atom / JSON Feed 订阅源，枚举文章列表（`import-rss`，只读不落盘）
 - 🔒 保存原文不依赖大模型；内容加工复用当前 Agent，不需要额外 API key
 - 💻 Windows / macOS / Linux 都可用，前提是本机能运行 Node.js 和 Chrome
 
 ## 🧰 环境要求
 
-- Node.js 20 或更高版本
+- Node.js 22.12 或更高版本
 - npm
 - 本机已安装 Chrome
 - 当前网络环境可以在 Chrome 里打开目标微信公众号文章
@@ -90,7 +90,7 @@ Windows 上用官方 Node.js 安装器装环境时，npm 全局命令目录会�
 
 ## 📦 安装或更新
 
-运行依赖 Node.js 20+、npm 和 Google Chrome；工具会诊断这些依赖，但不会替你安装它们。Agent 自助安装当前支持 macOS Apple Silicon。安装有两条等价通道，安装的是同一份构建产物（决策留档见 `docs/adr/0001`）：
+运行依赖 Node.js 22.12+、npm 和 Google Chrome；工具会诊断这些依赖，但不会替你安装它们。Agent 自助安装当前支持 macOS Apple Silicon。安装有两条等价通道，安装的是同一份构建产物（决策留档见 `docs/adr/0001`）：
 
 **推荐：npm registry 一行安装**——避免使用持续变化的开发分支，固定版本号安装：
 
@@ -122,7 +122,7 @@ npm install -g "https://github.com/Albert-Lsk/wechat-notebank/releases/download/
 
 v0.4.2 及更早版本有一个会丢正文的问题：文章以分割线开头时，第一条和第二条分割线之间的内容不会被保存。v0.4.3 已修复，请升级；已经存过的这类文章需要删掉重新存档。
 
-v0.4.0 在 Windows 上归档文章时会报「无法读取进程启动身份」，v0.4.1 起已修复，请升级。该修复有单测覆盖，但尚未在真实 Windows 机器完成端到端验收，遇到问题请提 issue。`setup`（Agent 集成安装）仍仅支持 macOS Apple Silicon。
+v0.4.0 在 Windows 上归档文章时会报「无法读取进程启动身份」，v0.4.1 起已修复，请升级。v0.5.0 及更早版本的 `doctor` 在 Windows 上会误报「未找到可用的 npm」，v0.6.0 起已修复。CI 会在真实 Windows 机器上跑诊断、存档、批量导入和审批流程，其中浏览器用的是模拟数据，还没有用真实 Chrome 抓真实文章验收过，遇到问题请提 issue。`setup`（Agent 集成安装）仍仅支持 macOS Apple Silicon。
 
 `~/.local` 是当前用户可写目录，因此不需要 `sudo`，也不用修改 shell 配置。安装或更新 Agent 集成时，必须明确目标。可以先预演，再正式执行：
 
@@ -148,7 +148,7 @@ rm -f "$HOME/.local/bin/alskai-notebank" "$HOME/.local/bin/wechat-notebank"
 你也可以把下面这段原样发给具备终端权限的 Agent：
 
 ```text
-请阅读 https://github.com/Albert-Lsk/wechat-notebank 的 README，帮我安装或更新固定的 v0.5.0 版本。先确认当前设备是 macOS Apple Silicon，并检查 Node.js 20+、npm 和 Google Chrome；不要使用 sudo，不要从 main 安装，也不要修改 shell 配置。把固定 Release 资产安装到当前用户的 ~/.local，并始终用 ~/.local/bin/alskai-notebank 调用工具。询问我要安装 Codex、Claude Code 还是两者，然后先运行 setup --dry-run --json 展示影响，经我确认后执行 setup --json，再运行 doctor --json 验证。最后提醒我重启对应 Agent。安装完成后需要重启 Agent 会话，Skill 才会被发现（setup 成功时会返回 restartRequired: true）。若固定 Release 尚未发布，停止安装并明确告诉我，不要改用其他来源。
+请阅读 https://github.com/Albert-Lsk/wechat-notebank 的 README，帮我安装或更新固定的 v0.5.0 版本。先确认当前设备是 macOS Apple Silicon，并检查 Node.js 22.12+、npm 和 Google Chrome；不要使用 sudo，不要从 main 安装，也不要修改 shell 配置。把固定 Release 资产安装到当前用户的 ~/.local，并始终用 ~/.local/bin/alskai-notebank 调用工具。询问我要安装 Codex、Claude Code 还是两者，然后先运行 setup --dry-run --json 展示影响，经我确认后执行 setup --json，再运行 doctor --json 验证。最后提醒我重启对应 Agent。安装完成后需要重启 Agent 会话，Skill 才会被发现（setup 成功时会返回 restartRequired: true）。若固定 Release 尚未发布，停止安装并明确告诉我，不要改用其他来源。
 ```
 
 ### 安装排障
@@ -177,7 +177,7 @@ npm install -g wechat-notebank@0.5.0
 ### 当前版本边界
 
 - Agent 集成安装（`setup`）仍只支持 macOS Apple Silicon；`doctor` 在 Windows / macOS / Linux 都可运行，未安装 Agent 集成时以提示项呈现。
-- 运行前需要用户自行安装 Node.js 20+、npm 和 Google Chrome；工具不会安装系统依赖，不使用 `sudo`，也不修改 shell 配置。
+- 运行前需要用户自行安装 Node.js 22.12+、npm 和 Google Chrome；工具不会安装系统依赖，不使用 `sudo`，也不修改 shell 配置。
 - 当前版本通过固定 GitHub Release 资产与 npm registry 双通道安装（决策留档 `docs/adr/0001`），不提供自动更新服务。
 - 当前版本不提供独立 macOS 程序；具备 Apple Developer Program、Developer ID 签名和公证流程后，再另立规格开发独立程序。
 
@@ -249,7 +249,7 @@ $HOME\WeChatArticles
 | `alskai-notebank setup --agents <targets> [--dry-run] --json` | 安装或更新指定 Agent 集成 |
 | `alskai-notebank doctor --json` | 只读诊断环境、CLI、Skill、配置与加工包完整性 |
 | `alskai-notebank search <文章链接或合集链接> [--limit N] [--json]` | 列出这篇文章所属合集里的文章，即作者的往期文章（只读） |
-| `alskai-notebank search <公众号名或专栏URL> [--source sogou|mirror] [--limit N] [--account <name>] [--json]` | 从搜狗或今天看啥镜像发现文章（只读） |
+| `alskai-notebank search <公众号名或专栏URL> [--source sogou|mirror] [--limit N] [--account <name>] [--json]` | 从搜狗或今天看啥镜像发现文章（只读；两个源目前不可用，见下文） |
 | `alskai-notebank import-rss <feed-url> [--limit N] [--allow-local] [--json]` | 读取 RSS/Atom/JSON Feed 订阅源，枚举文章列表（只读，不落盘） |
 | `alskai-notebank pack create --source <file> --manifest <manifest.json> --json` | 创建或修订待审核加工包 |
 | `alskai-notebank pack create --source <file> --manifest <manifest.json> --dry-run` | 只校验 Manifest，不落盘（预演，磁盘零变化） |
@@ -303,7 +303,7 @@ alskai-notebank import 作者.md
 
 #### 搜狗与今天看啥
 
-> 截至 v0.5.0（2026-12-03 实测），这两个数据源都返回 `SEARCH_UNAVAILABLE`：今天看啥改版后专栏页不再给出文章链接，
+> 截至 2026-12-24 实测，这两个数据源都返回 `SEARCH_UNAVAILABLE`：今天看啥改版后专栏页不再给出文章链接，
 > 搜狗对自动化访问返回空页面。命令保留，恢复时间未知；找往期文章请先用上面的合集方式。
 
 最近文章使用搜狗（单页最多 10 条），建议加 `--json`：
@@ -825,6 +825,12 @@ alskai-notebank fetch "https://mp.weixin.qq.com/s/xxxxx" --output "%USERPROFILE%
 - 文章结构发生变化
 
 可以先把链接复制到 Chrome 手动打开确认。如果 Chrome 里能正常看到正文，但工具仍失败，请带上链接、系统版本、Chrome 版本和完整错误信息提交 issue。
+
+### 报错 `ARTICLE_UNSUPPORTED`（图片模式文章）
+
+微信的“图片模式”文章是一组图片加一段文字说明，图片不在普通正文里，当前版本还不能完整保存。工具会直接报错，不写任何文件，请先保留原链接；批量导入时只有这一行失败，其他行照常保存。
+
+v0.5.0 会把这类文章当成功处理，存下来的文件缺图、缺作者，日期还是抓取当天。存过的建议删掉。
 
 ### npm 通道和 GitHub Release 通道有什么区别？
 

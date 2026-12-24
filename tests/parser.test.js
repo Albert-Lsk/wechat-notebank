@@ -43,6 +43,23 @@ assert.strictEqual(
   '2026-03-09'
 );
 
+// 页面文字没有年份（“3月9日”“昨天”）时用脚本里的时间戳，不能退回抓取当天；新模板写的是 window.ct
+for (const publishTime of ['3月9日', '昨天', '']) {
+  for (const script of ['var ct = "1773069922";', "window.ct = '1773069922' || '';"]) {
+    const html = wrapArticle('<p>Hello</p>').replace('2026-05-12', publishTime) + `<script>${script}</script>`;
+    assert.strictEqual(parseWechatArticle(html, SAMPLE_ARTICLE_URL).pubDate, '2026-03-09', `${publishTime} / ${script}`);
+  }
+}
+
+// 图片模式文章的图片不在 #js_content 里：必须明确拒绝，不能存成缺图的文件（#19）
+assert.throws(
+  () => parseWechatArticle(
+    wrapArticle('<div id="js_image_content" class="image_content"><h1>图集</h1><p>文字说明</p></div>'),
+    SAMPLE_ARTICLE_URL
+  ),
+  (error) => error.code === 'ARTICLE_UNSUPPORTED' && /图片模式/.test(error.message)
+);
+
 const htmlWithCtFallback = `
   <html>
     <body>
@@ -162,5 +179,18 @@ assert.strictEqual(
   'a\nb',
   'case 9: source whitespace between block tags does not become a blank line'
 );
+
+// 加粗套加粗（微信编辑器常见）只留最外层，不能转出没配平的 ****
+for (const [html, markdown] of [
+  ['<p>关注<strong><strong><span>某公众号</span></strong></strong></p>', '关注**某公众号**'],
+  ['<p><strong><strong>来源丨</strong><span>某某</span></strong></p>', '**来源丨某某**'],
+  ['<p><b><strong><b>三层</b></strong></b></p>', '**三层**'],
+  ['<p><em><i>斜体</i></em>和<strong><em>粗斜</em></strong></p>', '_斜体_和**_粗斜_**'],
+]) {
+  assert.strictEqual(
+    convertArticleHtmlToMarkdown(parseWechatArticle(wrapArticle(html), SAMPLE_ARTICLE_URL).content),
+    markdown
+  );
+}
 
 console.log('parser tests passed');

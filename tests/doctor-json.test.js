@@ -276,18 +276,26 @@ const oldNodeSandbox = createSandbox('doctor-old-node');
 const oldNodeChrome = path.join(oldNodeSandbox.root, 'Google Chrome');
 fs.writeFileSync(oldNodeChrome, '');
 fs.chmodSync(oldNodeChrome, 0o755);
-const oldNodeDoctor = runCliWithRuntime(
+const doctorWithNode = (nodeVersion) => runCliWithRuntime(
   ['doctor', '--json'],
   oldNodeSandbox.home,
   oldNodeSandbox.project,
-  { nodeVersion: '18.20.0' },
+  { nodeVersion },
   { WECHAT_NOTEBANK_CHROME_PATH: oldNodeChrome }
 );
-assert.strictEqual(oldNodeDoctor.status, 1);
-assert.strictEqual(
-  JSON.parse(oldNodeDoctor.stdout).error.code,
-  'NODE_VERSION_UNSUPPORTED'
-);
+for (const nodeVersion of ['18.20.0', '20.19.0', '22.11.0']) {
+  const oldNodeDoctor = doctorWithNode(nodeVersion);
+  assert.strictEqual(oldNodeDoctor.status, 1, nodeVersion);
+  assert.strictEqual(
+    JSON.parse(oldNodeDoctor.stdout).error.code,
+    'NODE_VERSION_UNSUPPORTED',
+    nodeVersion
+  );
+}
+for (const nodeVersion of ['22.12.0', '24.0.0']) {
+  const nodeCheck = JSON.parse(doctorWithNode(nodeVersion).stdout).result.checks.find((check) => check.id === 'node');
+  assert.strictEqual(nodeCheck.status, 'passed', nodeVersion);
+}
 
 const missingNpmSandbox = createSandbox('doctor-missing-npm');
 const missingNpmChrome = path.join(missingNpmSandbox.root, 'Google Chrome');
@@ -305,7 +313,7 @@ assert.match(
   JSON.parse(missingNpmDoctor.stdout).result.checks.find(
     (check) => check.id === 'npm'
   ).message,
-  /Node\.js 20\+/
+  /Node\.js 22\.12\+/
 );
 
 const invalidConfigSandbox = createSandbox('doctor-invalid-config');

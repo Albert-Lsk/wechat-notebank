@@ -72,3 +72,14 @@ export function chromeCandidatesFor(
       return [];
   }
 }
+
+/** 读取正整数环境变量；未设置或不合法时用默认值。 */
+export function readPositiveIntegerEnv(name: string, fallback: number): number {
+  const value = process.env[name];
+  if (!value) {
+    return fallback;
+  }
+
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}

@@ -13,3 +13,7 @@
 ### Domain docs
 
 本项目使用单上下文领域文档：根目录 `CONTEXT.md` 与 `docs/adr/`。详见 `docs/agents/domain.md`。
+
+## 提交与发布
+
+改动从分支开 PR，`.github/workflows/ci.yml` 全绿后再合入 `main`。发版按 `RELEASING.md`，由流水线打包和发布，不在本机执行 `npm publish` 或 `gh release create`。

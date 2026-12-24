@@ -1,4 +1,5 @@
 const assert = require('assert');
+const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
@@ -43,5 +44,13 @@ assert.deepStrictEqual(
   `dist/ 不应被 git 跟踪（构建产物，.gitignore 已忽略），但索引里仍有：\n${tracked.join('\n')}\n` +
     '修复：git rm -r --cached dist'
 );
+
+// 工作流引用的外部 Action 必须固定到完整 commit SHA（#18）
+const workflowDir = path.join(projectRoot, '.github', 'workflows');
+for (const file of fs.readdirSync(workflowDir)) {
+  for (const [line, ref] of fs.readFileSync(path.join(workflowDir, file), 'utf8').matchAll(/uses: (?!\.\/)[^\s@]+@(\S+)/g)) {
+    assert.match(ref, /^[0-9a-f]{40}$/, `${file}: ${line} 没有固定到完整 commit SHA`);
+  }
+}
 
 console.log('repo-hygiene tests passed');

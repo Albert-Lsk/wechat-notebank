@@ -20,6 +20,8 @@ Always invoke `search` with `--json`, and parse the single JSON envelope on stdo
 
   An `mp.weixin.qq.com` URL is routed to `album` automatically. The result carries `accountInfo` (`name`, `biz`, `ghId`), `albums` (`id`, `title`, `total`) and `items` with `title`, `pubDate`, `sourceUrl`, `resolved:true`. The limit is 1 to 1000 (default 100); the CLI pauses 3 seconds between pages of 20, so tell the user the estimated duration before a large request. An album is the author's own curated series, not the account's complete history: say so when presenting the list. One article only reveals the albums it belongs to. `items: []` with `accountInfo` present means the article is not in any album; ask for another article from the same author instead of retrying.
 
+- **Status on 2026-12-24: the `sogou` and `mirror` sources are both down** and fail with `SEARCH_UNAVAILABLE`; the sites changed and there is no recovery date. Do not route to them by default. When the user gives only an account name, ask for any one article link from that account and use the album source, or ask for a feed URL and use `import-rss`. Run the next two commands only when the user asks to try those sources anyway.
+
 - For a recent list or a question such as “what has this account published lately?”, use the Sogou source with the account name as the query:
 
   ```bash

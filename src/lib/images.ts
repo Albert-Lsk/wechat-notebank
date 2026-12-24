@@ -1,14 +1,14 @@
 import * as cheerio from 'cheerio';
 import * as fs from 'fs-extra';
 import * as path from 'path';
+import { readPositiveIntegerEnv } from './environment';
+import { BROWSER_USER_AGENT } from './parser';
 import { assertSafeArticleUrl } from './url';
 
 const DEFAULT_IMAGE_TIMEOUT_MS = 30_000;
 const MAX_REDIRECTS = 3;
 const IMAGE_REFERER = 'https://mp.weixin.qq.com/';
 const IMAGE_CONCURRENCY = 6; // 和浏览器对单个域名的并发连接数一致
-const IMAGE_USER_AGENT =
-  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 export interface LocalizeImagesResult {
   content: string;
@@ -101,7 +101,7 @@ async function downloadImage(
       response = await globalThis.fetch(currentUrl.toString(), {
         headers: {
           Referer: IMAGE_REFERER,
-          'User-Agent': IMAGE_USER_AGENT,
+          'User-Agent': BROWSER_USER_AGENT,
         },
         redirect: 'manual',
         signal,
@@ -183,16 +183,6 @@ function extensionForValue(value: string): string | null {
     default:
       return null;
   }
-}
-
-function readPositiveIntegerEnv(name: string, fallback: number): number {
-  const value = process.env[name];
-  if (!value) {
-    return fallback;
-  }
-
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 async function removeEmptyDirectory(directoryPath: string): Promise<void> {

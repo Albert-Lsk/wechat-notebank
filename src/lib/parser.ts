@@ -1,6 +1,8 @@
 import * as cheerio from 'cheerio';
 import type { Browser, LaunchOptions, Page } from 'puppeteer-core';
 import { ParseResult, ArticleMeta } from '../types';
+import { CommandError } from './command-error';
+import { readPositiveIntegerEnv } from './environment';
 import { assertSafeArticleUrl } from './url';
 
 const DEFAULT_NAVIGATION_TIMEOUT_MS = 60000;
@@ -162,21 +164,20 @@ function isNavigationTimeoutError(error: unknown): boolean {
   return error.name === 'TimeoutError' || /Navigation timeout/i.test(error.message);
 }
 
-function readPositiveIntegerEnv(name: string, fallback: number): number {
-  const value = process.env[name];
-  if (!value) {
-    return fallback;
-  }
-
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
-}
-
 /**
  * 解析微信公众号 HTML，提取文章内容
  */
 export function parseWechatArticle(html: string, url: string): ParseResult {
   const $ = cheerio.load(html);
+
+  // 图片模式文章的图片列表在页面脚本里，#js_content 只有标题和文字说明；
+  // 照常保存会得到一份缺图、缺作者的“成功”文件，所以写文件之前就明确拒绝（#19 决策）。
+  if ($('#js_image_content').length) {
+    throw new CommandError(
+      'ARTICLE_UNSUPPORTED',
+      '这是微信“图片模式”文章，正文是一组图片，当前版本还不能完整保存。已停止，没有写入文件，请先保留原链接'
+    );
+  }
 
   // 尝试多种选择器来获取标题
   let title = '';
@@ -201,16 +202,9 @@ export function parseWechatArticle(html: string, url: string): ParseResult {
   // 获取公众号名称
   let wechatName = author;
 
-  // 获取发布时间
-  let pubDate = '';
-  if ($('#publish_time').length) {
-    pubDate = $('#publish_time').text().trim();
-  } else if ($('.time').length) {
-    pubDate = $('.time').text().trim();
-  }
-  if (!pubDate) {
-    pubDate = extractWechatTimestampDate(html);
-  }
+  // 获取发布时间：页面文字可能是“6月11日”“昨天”这种没有年份的写法，认不出来就用脚本里的时间戳
+  const timeText = ($('#publish_time').length ? $('#publish_time') : $('.time')).text().trim();
+  const pubDate = parseDateText(timeText) || extractWechatTimestampDate(html) || formatLocalDate(new Date());
 
   // 获取正文内容
   let content = '';
@@ -234,7 +228,7 @@ export function parseWechatArticle(html: string, url: string): ParseResult {
     title,
     author,
     wechatName,
-    pubDate: normalizeDate(pubDate),
+    pubDate,
     content,
   };
 }
@@ -260,10 +254,24 @@ function cleanHtml(html: string): string {
     $img.removeAttr('data-src');
   });
 
+  // 微信编辑器常把加粗套加粗（<strong><strong>），转成 Markdown 会多出没配平的 **；只留最外层
+  $(':is(strong, b) :is(strong, b), :is(em, i) :is(em, i)').each((_, nested) => {
+    $(nested).replaceWith($(nested).contents());
+  });
+
   normalizeCodeBlocks($);
+  replaceVideoPlayers($);
 
   // 保留段落和基本格式
   return $.html();
+}
+
+/** 渲染后的视频播放器整块换成一行占位，避免按钮文字混进正文。 */
+function replaceVideoPlayers($: cheerio.CheerioAPI): void {
+  $('.video_iframe:not(iframe)').each((_, player) => {
+    const duration = $(player).find('.js_total_time').first().text().trim();
+    $(player).replaceWith(`<p>${/[1-9]/.test(duration) ? `【视频 ${duration}】` : '【视频】'}</p>`);
+  });
 }
 
 function normalizeCodeBlocks($: cheerio.CheerioAPI): void {
@@ -396,38 +404,24 @@ function sanitizeCodeLanguage(language: string): string {
     .replace(/[^a-z0-9_+-]/g, '');
 }
 
-function normalizeDate(dateStr: string): string {
-  if (!dateStr) return new Date().toISOString().split('T')[0];
-
-  const chineseDateMatch = dateStr.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
-  if (chineseDateMatch) {
-    return formatDateParts(
-      Number(chineseDateMatch[1]),
-      Number(chineseDateMatch[2]),
-      Number(chineseDateMatch[3])
-    );
+/** 页面上的日期文字转成 YYYY-MM-DD；没有四位年份或认不出来时返回空串，由调用方换别的来源。 */
+function parseDateText(text: string): string {
+  const parts = text.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/)
+    || text.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (parts) {
+    return formatDateParts(Number(parts[1]), Number(parts[2]), Number(parts[3]));
   }
 
-  const numericDateMatch = dateStr.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-  if (numericDateMatch) {
-    return formatDateParts(
-      Number(numericDateMatch[1]),
-      Number(numericDateMatch[2]),
-      Number(numericDateMatch[3])
-    );
-  }
+  const date = new Date(/\d{4}/.test(text) ? text : NaN);
+  return isNaN(date.getTime()) ? '' : formatLocalDate(date);
+}
 
-  // 尝试解析日期
-  const date = new Date(dateStr);
-  if (isNaN(date.getTime())) {
-    return new Date().toISOString().split('T')[0];
-  }
-
-  return date.toISOString().split('T')[0];
+function formatLocalDate(date: Date): string {
+  return formatDateParts(date.getFullYear(), date.getMonth() + 1, date.getDate());
 }
 
 function extractWechatTimestampDate(html: string): string {
-  const match = html.match(/\bvar\s+ct\s*=\s*["'](\d{10})["']/);
+  const match = html.match(/\b(?:var\s+|window\.)ct\s*=\s*["'](\d{10})["']/);
   if (!match) return '';
 
   const timestamp = Number(match[1]) * 1000;

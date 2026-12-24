@@ -1,6 +1,6 @@
 # Setup and doctor
 
-Use this route only for installation, update, diagnosis, or Agent integration repair. The supported setup/doctor environment is macOS Apple Silicon with Node.js 20+, npm, and Google Chrome.
+Use this route only for installation, update, diagnosis, or Agent integration repair. The supported setup/doctor environment is macOS Apple Silicon with Node.js 22.12+, npm, and Google Chrome.
 
 ## Install or update
 

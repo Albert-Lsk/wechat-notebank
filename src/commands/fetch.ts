@@ -125,7 +125,9 @@ export async function archiveArticle(
   try {
     parseResult = parseWechatArticle(html, url);
   } catch (error) {
-    throw new CommandError('ARTICLE_PARSE_FAILED', getErrorMessage(error));
+    throw error instanceof CommandError
+      ? error
+      : new CommandError('ARTICLE_PARSE_FAILED', getErrorMessage(error));
   }
 
   // 构建元数据

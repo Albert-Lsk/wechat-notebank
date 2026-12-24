@@ -165,7 +165,7 @@ Archive WeChat Official Account articles as local Markdown for Obsidian, Logseq,
 - [x] **Step 2：运行 skill 校验**
 
 ```bash
-python3 /Users/alskai/.codex/skills/.system/skill-creator/scripts/quick_validate.py skills/alskai-notebank
+python3 ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py skills/alskai-notebank
 wc -w skills/alskai-notebank/SKILL.md
 ```
 

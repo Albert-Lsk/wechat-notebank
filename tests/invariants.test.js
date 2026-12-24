@@ -365,10 +365,11 @@ const KNOWN_COUNTEREXAMPLES = [
   {
     severity: '外观（日期错）',
     invariant: 'pubDate 是文章的真实发布日期，不是抓取日期（README 这样写）；页面有 ct 时间戳时以它为准',
+    fixed: true, // 2026-12-24 已修复
     input: { publishTime: '昨天', ct: '1773069922' },
     actual: '抓取当天',
     expected: '2026-03-09',
-    srcLocation: 'src/lib/parser.ts:164-171, 379-382（#publish_time 只要非空就不看 ct；解析不出来时退回今天。未核实现在的公众号页面是否还会渲染"昨天 / 3天前"这类相对时间）',
+    srcLocation: 'src/lib/parser.ts parseWechatArticle（原来 #publish_time 只要非空就不看 ct，解析不出来时退回今天。真实页面会渲染“6月11日”这种没有年份的日期）',
     reproduce: ({ publishTime, ct }) => {
       const today = () => new Date().toISOString().split('T')[0];
       const before = today();
@@ -382,10 +383,11 @@ const KNOWN_COUNTEREXAMPLES = [
   {
     severity: '外观（日期错）',
     invariant: 'pubDate 与本机时区无关',
+    fixed: true, // 2026-12-24 已修复
     input: { publishTime: 'May 8, 2026', zone: 'Asia/Shanghai' },
     actual: '2026-05-07',
     expected: '2026-05-08',
-    srcLocation: 'src/lib/parser.ts:379-384（兜底分支按本机时区解析、按 UTC 取日期，东八区会早一天。未核实公众号页面是否会输出这种写法）',
+    srcLocation: 'src/lib/parser.ts parseDateText（原来兜底分支按本机时区解析、按 UTC 取日期，东八区会早一天）',
     reproduce: ({ publishTime, zone }) => withTimeZone(zone, () => parseWechatArticle(
       wrapArticle('<p>x</p>', `<em id="publish_time">${publishTime}</em>`),
       ARTICLE_URL

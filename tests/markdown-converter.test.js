@@ -2,6 +2,9 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const { convertArticleHtmlToMarkdown } = require('../dist/lib/markdown');
+const { parseWechatArticle } = require('../dist/lib/parser');
+
+const SAMPLE_ARTICLE_URL = 'https://mp.weixin.qq.com/s/example';
 
 const fixture = (name) => fs.readFileSync(
   path.join(__dirname, 'fixtures', name),
@@ -129,6 +132,14 @@ assert.strictEqual(
     'console.log(answer);',
     '```',
   ].join('\n')
+);
+
+// 视频播放器整块换成一行占位，时长取不到就不写；正文里的“分享”“关注”不受影响
+assert.strictEqual(
+  convertArticleHtmlToMarkdown(
+    parseWechatArticle(fixture('wechat-article-with-video.html'), SAMPLE_ARTICLE_URL).content
+  ),
+  '欢迎分享、关注，继续往下看。\n\n【视频 00:12】\n\n两段视频之间的正文。\n\n【视频】\n\n结尾。'
 );
 
 console.log('markdown converter tests passed');

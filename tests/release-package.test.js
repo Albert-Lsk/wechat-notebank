@@ -12,7 +12,7 @@ const packed = spawnSync('npm', ['pack', '--dry-run', '--json'], {
 assert.strictEqual(packed.status, 0, packed.stderr || packed.stdout);
 const [release] = JSON.parse(packed.stdout);
 assert.strictEqual(release.version, packageJson.version);
-assert.strictEqual(packageJson.engines.node, '>=20');
+assert.strictEqual(packageJson.engines.node, '>=22.12.0');
 
 const files = release.files.map(({ path: filePath }) => filePath).sort();
 const allowedRoots = [
