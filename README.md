@@ -54,7 +54,7 @@ alskai-notebank "https://mp.weixin.qq.com/s/xxxxx" -o ~/WeChatArticles
 - 📅 自动按文章真实发布日期命名
 - 🏷️ 自动写入标题、作者、公众号、发布时间、原文链接等元数据
 - 🖼️ 归档时默认把正文图片下载到同名 `.assets` 目录，并输出真正的 Markdown + Frontmatter
-- 🔍 给一篇文章链接，列出作者合集里的往期文章，再交给 `import` 批量保存；也支持搜狗和今天看啥镜像
+- 🔍 给一篇文章链接，列出作者合集里的往期文章，再交给 `import` 批量保存（搜狗和今天看啥两个源目前不可用）
 - 📡 支持读取 RSS 2.0 / Atom / JSON Feed 订阅源，枚举文章列表（`import-rss`，只读不落盘）
 - 🔒 保存原文不依赖大模型；内容加工复用当前 Agent，不需要额外 API key
 - 💻 Windows / macOS / Linux 都可用，前提是本机能运行 Node.js 和 Chrome
@@ -249,7 +249,7 @@ $HOME\WeChatArticles
 | `alskai-notebank setup --agents <targets> [--dry-run] --json` | 安装或更新指定 Agent 集成 |
 | `alskai-notebank doctor --json` | 只读诊断环境、CLI、Skill、配置与加工包完整性 |
 | `alskai-notebank search <文章链接或合集链接> [--limit N] [--json]` | 列出这篇文章所属合集里的文章，即作者的往期文章（只读） |
-| `alskai-notebank search <公众号名或专栏URL> [--source sogou|mirror] [--limit N] [--account <name>] [--json]` | 从搜狗或今天看啥镜像发现文章（只读） |
+| `alskai-notebank search <公众号名或专栏URL> [--source sogou|mirror] [--limit N] [--account <name>] [--json]` | 从搜狗或今天看啥镜像发现文章（只读；两个源目前不可用，见下文） |
 | `alskai-notebank import-rss <feed-url> [--limit N] [--allow-local] [--json]` | 读取 RSS/Atom/JSON Feed 订阅源，枚举文章列表（只读，不落盘） |
 | `alskai-notebank pack create --source <file> --manifest <manifest.json> --json` | 创建或修订待审核加工包 |
 | `alskai-notebank pack create --source <file> --manifest <manifest.json> --dry-run` | 只校验 Manifest，不落盘（预演，磁盘零变化） |
@@ -303,7 +303,7 @@ alskai-notebank import 作者.md
 
 #### 搜狗与今天看啥
 
-> 截至 v0.5.0（2026-12-03 实测），这两个数据源都返回 `SEARCH_UNAVAILABLE`：今天看啥改版后专栏页不再给出文章链接，
+> 截至 2026-12-24 实测，这两个数据源都返回 `SEARCH_UNAVAILABLE`：今天看啥改版后专栏页不再给出文章链接，
 > 搜狗对自动化访问返回空页面。命令保留，恢复时间未知；找往期文章请先用上面的合集方式。
 
 最近文章使用搜狗（单页最多 10 条），建议加 `--json`：
@@ -825,6 +825,12 @@ alskai-notebank fetch "https://mp.weixin.qq.com/s/xxxxx" --output "%USERPROFILE%
 - 文章结构发生变化
 
 可以先把链接复制到 Chrome 手动打开确认。如果 Chrome 里能正常看到正文，但工具仍失败，请带上链接、系统版本、Chrome 版本和完整错误信息提交 issue。
+
+### 报错 `ARTICLE_UNSUPPORTED`（图片模式文章）
+
+微信的“图片模式”文章是一组图片加一段文字说明，图片不在普通正文里，当前版本还不能完整保存。工具会直接报错，不写任何文件，请先保留原链接；批量导入时只有这一行失败，其他行照常保存。
+
+v0.5.0 会把这类文章当成功处理，存下来的文件缺图、缺作者，日期还是抓取当天。存过的建议删掉。
 
 ### npm 通道和 GitHub Release 通道有什么区别？
 

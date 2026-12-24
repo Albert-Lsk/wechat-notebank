@@ -77,6 +77,7 @@ The `EXIT` trap removes the temporary export after the import command finishes o
 - Single `saved`: report `result.savedFile`.
 - Single `skipped` with `result.reason: "SOURCE_URL_EXISTS"`: report the existing `result.savedFile` as a normal idempotent result, not an error.
 - Single `failed`: report `error.code` and `error.message` without claiming success.
+- `ARTICLE_UNSUPPORTED` (single or workbook item): the link is a WeChat image-mode post, a picture set whose images are not in the article body. Nothing was written. Tell the user it cannot be archived completely yet and to keep the link. Do not retry it, and do not save a summary or screenshots as if they were the original.
 - Workbook import: report every `result.items` entry in input order, including its row number, status, saved file or failure reason. A `partial` result exits `1` but still contains successful and skipped items.
 - Multiple direct URLs: aggregate the individual JSON results in input order and report saved, skipped, and failed counts.
 

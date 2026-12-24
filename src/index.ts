@@ -72,7 +72,7 @@ wechat-notebank / alskai-notebank - 微信公众号文章存档工具 🏦
   alskai-notebank search "<文章链接或合集链接>" [--limit N] [--json]
                                           列出这篇文章所属合集里的全部文章（作者的往期文章）
   alskai-notebank search "<公众号名或专栏URL>" [--source sogou|mirror] [--limit N] [--account <name>] [--json]
-                                          发现文章（搜狗最近文章 / 今天看啥完整历史）
+                                          发现文章（搜狗 / 今天看啥；两个源目前都不可用，找往期文章请用上一条）
   alskai-notebank import-rss <feed-url> [--limit N] [--allow-local] [--json]
                                           读取 RSS/Atom/JSON Feed 订阅源，枚举文章列表（只读，不落盘）
 
