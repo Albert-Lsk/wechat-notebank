@@ -1,108 +1,59 @@
 # 发布 wechat-notebank
 
-本项目通过 GitHub Release 附件与 npm registry 双通道发布（#41 决策，留档 `docs/adr/0001-npm-dual-channel-release.md`）。两个通道使用同一份经过边界校验的 npm `.tgz`；不要使用 GitHub 自动生成的 `Source code (zip)` 或 `Source code (tar.gz)` 作为安装源。
+本项目通过 GitHub Release 附件与 npm registry 双通道发布（决策留档 `docs/adr/0001-npm-dual-channel-release.md`）。两个通道用同一份由 CI 产出的 `.tgz`，不在本机打包或发布；也不要使用 GitHub 自动生成的 `Source code (zip)` 或 `Source code (tar.gz)` 作为安装源。
 
-## v0.5.0 发布前提
+`.github/workflows/release.yml` 在推送 `vX.Y.Z` 标签后执行：
 
-- 发布提交已经进入 `main`，本地工作区干净且与 `origin/main` 一致。
-- `package.json`、`package-lock.json`、README 固定安装 URL、计划创建的 Tag 和 npm registry 都是 `0.5.0` / `v0.5.0`（npm 侧在发布后用 `npm view wechat-notebank version` 核对）。
-- 发布机器已安装 Node.js 20+、npm 和 Google Chrome；需要执行 Agent 安装验收时，使用 macOS Apple Silicon。
-- v0.5.0 为次版本：`search` 新增 album 源，输入公众号文章链接或合集链接，列出作者合集里的往期文章（不登录，读公开的合集列表接口），列表可直接交给 `import` 批量保存；`mp.weixin.qq.com` 链接自动路由到 album 源。sogou 与 mirror 两源仍不可用。
-- v0.4.3 为补丁版本：修复正文以分割线开头时第一段丢失、无 `__biz`+`mid` 链接的去重键塌缩（v0.4.2 回归）、SSRF 校验放行 IPv4 映射 IPv6 与 `localhost.`、gray-matter 缓存导致损坏文件第二次不报错；去重、图片下载、批量导入和失效链接提速；测试改由 `scripts/run-tests.js` 并行执行。
-- v0.4.2 为补丁版本：剪贴板存档（`fetch` / `import` 省略参数时读剪贴板）、`import` 支持任意含链接的文本文件、带参数长链可省略 `fetch`、去重改按文章身份（`__biz`+`mid`+`idx`）。
-- v0.4.1 为补丁版本：修复 Windows 归档时「无法读取进程启动身份」（`src/lib/process-identity.ts`），附带目录重排，无功能变更。
-- v0.3.0 的文章发现、图片本地化和 Markdown 转换已在上一版完成评审；v0.4.0 为功能版本：npm registry 双通道首发与 Windows 核心支持（#41-#44，决策留档 `docs/adr/0001-npm-dual-channel-release.md`），另含并发归档同标题覆盖修复、代码块换行修复与 repo-hygiene 守卫（另一工作流同期合入）。发布前必须确认离线测试与发布包清单检查通过。
+1. 重跑 CI 的全部门禁，确认标签等于包版本、提交已在 `main` 上。
+2. 打包，把 `.tgz` 和 `.sha256` 存成这次运行的唯一资产。
+3. **停下来等维护者批准。**
+4. 创建预发布，用 `scripts/verify-release.sh` 从真实地址下载，校验 SHA-256 并做隔离安装验收，通过后转为正式 Release。
+5. 从 GitHub Release 取同一份资产发到 npm。
 
-## 发布前真实网络手工验证
+## 一次性设置
 
-以下检查不进入自动化测试，必须在发布前用真实网络逐项记录结果。搜索任务要遵守默认节流，验证码出现后立即停止，不自动重试。
+**GitHub 批准人**：仓库 Settings → Environments → `release` → Required reviewers 填维护者。没有这一步，标签一推就会直接发布。
 
-1. **带图文章归档**：选择一篇当前可访问且包含图片的微信公众号文章，运行
-   `alskai-notebank fetch "<mp.weixin.qq.com URL>" --json`。确认文章同名的
-   `.assets/` 目录落盘，正文 Markdown 使用 `./<文章名>.assets/imgN.<ext>` 相对路径，
-   失败图片仍保留远程 URL，并在 Obsidian 中打开确认渲染正常。
-2. **搜狗最近文章**：运行
-   `alskai-notebank search "饼干哥哥AGI" --limit 3 --json`，确认返回结构化条目，
-   `resolved:true` 的 `sourceUrl` 是 `mp.weixin.qq.com` 直链；若遇验证码，记录
-   `SOGOU_CAPTCHA` 并停止，不把验证码当作空结果。
-3. **今天看啥完整历史**：运行
-   `alskai-notebank search "https://www.jintiankansha.me/column/FDo3tWhjrh" --source mirror --json`，
-   确认历史列表、翻页和重复标题去重正常；逐条核对直链还原结果，计算
-   `resolved:true / items.length` 的实际还原率，并把结果如实回写
-   `docs/superpowers/specs/2026-08-12-wechat-discovery-and-image-localization-spec.md`。
-4. **关闭图片下载（可选回归）**：对同一篇文章运行 `fetch --no-images --json`，确认不会创建
-   `.assets/`，且 JSON 的 `images` 为 `{ "total": 0, "downloaded": 0 }`。
+**npm Trusted Publisher**：npmjs.com → `wechat-notebank` → Settings → Trusted Publisher → GitHub Actions。
 
-记录验证日期、网络环境、命令和结果；任何一项无法解释时停止发布，不用“看起来能用”替代证据。
+| 字段 | 填什么 |
+| --- | --- |
+| Organization or user | `Albert-Lsk` |
+| Repository | `wechat-notebank` |
+| Workflow filename | `release.yml` |
+| Environment name | 留空 |
+| Allowed actions | 勾上 `npm publish`（默认只允许 `npm stage publish`） |
 
-## 生成并验证资产
+配好后不需要令牌，也不用每次过 2FA。新配置必须在 2 天内完成第一次发布，否则会过期，只能删掉重建，所以等准备推标签时再配。
 
-从干净检出的发布提交执行：
+## 每次发布
 
-```bash
-npm ci
-npm test
-npm run release:pack
-(cd release && shasum -a 256 -c wechat-notebank-0.5.0.tgz.sha256)
-```
+1. **对齐版本**：从 `main` 开分支，运行 `npm version X.Y.Z --no-git-tag-version`，把 README 里的固定版本号改成新版本，开 PR，CI 全绿后合入。测试会检查 README 和包版本是否一致。
+2. **真实网络手工验证**：做完下一节的检查。
+3. **打标签**：只有维护者明确授权发布后才执行。标签说明就是 Release 正文。
 
-`npm run release:pack` 会重新构建 CLI，生成以下两个文件：
+   ```bash
+   git switch main && git pull --ff-only
+   git tag -a vX.Y.Z
+   git push origin vX.Y.Z
+   ```
 
-```text
-release/wechat-notebank-0.5.0.tgz
-release/wechat-notebank-0.5.0.tgz.sha256
-```
+4. **批准**：Actions 里这次 Release 运行会停在 `github-release`，点 Review deployments → Approve。
+5. **核对**：`npm view wechat-notebank version` 输出新版本，和 GitHub Release 一致。
 
-发布验收需要连续执行两次 `npm run release:pack` 并比较两个 `.sha256` 文件的 SHA-256；
-自动化发布包测试还会从真实 `.tgz` 安装到隔离目录，完成 setup、init、doctor、默认保存、
-自动建包、审批、L4 和撤销验收。发布包只允许包含编译后的 CLI、公共
-`alskai-notebank` Skill、Claude Code 命令、README、LICENSE 和 npm 必需元数据。
+## 真实网络手工验证
 
-## 创建 Tag 与 GitHub Release
+CI 只用固定 fixture，不访问真实微信页面。以下检查在打标签前手工跑，`--output` 用临时目录，不要写进正式归档。
 
-只有在维护者明确授权发布后才执行：
+1. **带图文章**：选一篇能打开的普通图文，运行 `alskai-notebank fetch "<URL>" --output "<临时目录>" --json`。确认标题、作者、发布日期正确，`.assets/` 目录落盘，正文用 `./<文章名>.assets/imgN.<ext>` 相对路径，失败的图片保留远程 URL。
+2. **合集**：对同一篇运行 `alskai-notebank search "<URL>" --limit 5 --json`，确认返回公众号信息和合集条目。
+3. **图片模式**：选一篇图片模式文章运行 `fetch`，确认报 `ARTICLE_UNSUPPORTED`，临时目录里没有新文件。
+4. **搜狗与今天看啥**：各跑一次 `search`。两个源从 2026-12 起都返回 `SEARCH_UNAVAILABLE`；如果恢复了，更新 README、`--help` 和 Skill 的 `references/discover.md`。遇到验证码立即停止，不重试。
 
-```bash
-git tag -a v0.5.0 -m "发布 v0.5.0"
-git push origin v0.5.0
-gh release create v0.5.0 \
-  release/wechat-notebank-0.5.0.tgz \
-  release/wechat-notebank-0.5.0.tgz.sha256 \
-  --title "wechat-notebank v0.5.0" \
-  --notes-from-tag \
-  --verify-tag
-```
+记录日期、命令和结果。任何一项解释不了就停止发布。
 
-创建完成后，确认 GitHub Release 中两个附件都可下载，并核对 README 的固定安装地址：
+## 失败时
 
-```text
-https://github.com/Albert-Lsk/wechat-notebank/releases/download/v0.5.0/wechat-notebank-0.5.0.tgz
-```
-
-不执行 `npm publish`，也不创建浮动 `latest` 下载地址。发现资产或文档不一致时停止发布，
-修复后重新生成资产；不要用源码压缩包替代缺失的 `.tgz`。
-
-## 发布到 npm
-
-npm 通道与 GitHub Release 使用同一份 tgz（同构建同 SHA）。在维护者明确授权发布后执行。
-
-前提：
-
-- 维护者 npm 账号已开启 2FA。
-- 发布令牌未过期：read-write granular access token 最长 90 天，过期先到 npm
-  Settings → Access Tokens 轮换（创建令牌需要过一次安全密钥验证）。
-- 本机 `npm whoami` 输出维护者账号。
-
-发布与验证：
-
-```bash
-npm publish ./release/wechat-notebank-0.5.0.tgz
-npm view wechat-notebank version
-# 应输出 0.5.0；再从 registry 安装冒烟：
-npm install -g wechat-notebank@0.5.0 --prefix "$HOME/.local/npm-smoke"
-"$HOME/.local/npm-smoke/bin/alskai-notebank" --version
-# 应输出 0.5.0；冒烟完成后删除 "$HOME/.local/npm-smoke"
-```
-
-GitHub Release 通道保持固定 Tag 双附件不变；两个通道的版本号必须一致，
-发现不一致时停止发布并排查（通常是资产未重新生成）。
+- **批准之前失败**：没有任何公开资产。修复合入 `main` 后，删掉标签重新打。
+- **下载复验失败**：Release 停在预发布状态，不要手工转正。修复后换一个补丁版本号发布。
+- **只有 npm 失败**：多半是 Trusted Publisher 没配好或已过期。配好后在同一次运行里点 Re-run failed jobs。

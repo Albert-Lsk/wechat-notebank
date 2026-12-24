@@ -27,4 +27,5 @@
 - 正面：安装从四步降为一行；三平台安装叙事统一；`npx` 支持零成本试用。
 - 正面：npm 自带 registry integrity 校验，与既有 SHA-256 校验路径互为补充。
 - 负面：每次发布多一个环节（授权后的 `npm publish`）；发布令牌有 90 天有效期硬限制（read-write granular token），需要按 `RELEASING.md` 轮换。
+- 更新（2026-12-24）：npm 发布改由 `.github/workflows/release.yml` 通过 Trusted Publishing 执行，不再使用令牌，上一条的 90 天轮换不再适用。
 - 中性：本 ADR 取代规格中的「不发布 npm」条款；`RELEASING.md` 与 README 的对应文本已同步改写，文档锁测试（`tests/release-docs.test.js`）防止回退。
