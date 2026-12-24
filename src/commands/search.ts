@@ -1,6 +1,7 @@
 import puppeteer, { LaunchOptions } from 'puppeteer-core';
 import { SearchArgs, SearchSource } from '../lib/cli';
 import { CommandError, getErrorMessage } from '../lib/command-error';
+import { readPositiveIntegerEnv } from '../lib/environment';
 import { BROWSER_USER_AGENT, buildBrowserLaunchOptions, fetchArticleHtml } from '../lib/parser';
 import {
   AlbumPage,
@@ -572,16 +573,6 @@ function readResolveTimeoutMs(): number {
     'WECHAT_NOTEBANK_SEARCH_RESOLVE_TIMEOUT_MS',
     DEFAULT_RESOLVE_TIMEOUT_MS
   );
-}
-
-function readPositiveIntegerEnv(name: string, fallback: number): number {
-  const value = process.env[name];
-  if (!value) {
-    return fallback;
-  }
-
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 function sleep(ms: number): Promise<void> {

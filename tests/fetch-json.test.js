@@ -9,7 +9,7 @@ const cliPath = path.join(projectRoot, 'dist', 'index.js');
 const mockPuppeteerPath = path.join(__dirname, 'helpers', 'mock-puppeteer.js');
 const articleFixturePath = path.join(__dirname, 'fixtures', 'wechat-article.html');
 
-function runCli(args, homePath) {
+function runCli(args, homePath, extraEnv = {}) {
   return spawnSync(process.execPath, [cliPath, ...args], {
     cwd: homePath,
     encoding: 'utf8',
@@ -18,6 +18,7 @@ function runCli(args, homePath) {
       HOME: homePath,
       NODE_OPTIONS: `--require=${mockPuppeteerPath}`,
       WECHAT_NOTEBANK_TEST_HTML_FILE: articleFixturePath,
+      ...extraEnv,
     },
   });
 }
@@ -57,6 +58,27 @@ assert.ok(fs.existsSync(output.result.savedFile));
 const savedContent = fs.readFileSync(output.result.savedFile, 'utf8');
 assert.match(savedContent, /这是一篇用于验证 CLI 保存行为的文章。/);
 assert.doesNotMatch(savedContent, /<(?:p|div|section|h[1-6]|ul|ol|li|pre|blockquote|table)\b/i);
+
+// 图片模式文章：报 ARTICLE_UNSUPPORTED，归档目录里不留任何文件
+const imageModeHtml = path.join(tempHome, 'image-mode.html');
+const imageModeArchive = path.join(tempHome, 'image-mode-vault');
+fs.writeFileSync(
+  imageModeHtml,
+  '<h1 id="activity-name">图集</h1><div id="js_content"><div id="js_image_content" class="image_content"><p>文字说明</p></div></div>'
+);
+const imageModeResult = runCli(
+  ['fetch', 'https://mp.weixin.qq.com/s/image-mode', '--output', imageModeArchive, '--json'],
+  tempHome,
+  { WECHAT_NOTEBANK_TEST_HTML_FILE: imageModeHtml }
+);
+assert.strictEqual(imageModeResult.status, 1);
+const imageModeOutput = JSON.parse(imageModeResult.stdout);
+assert.strictEqual(imageModeOutput.ok, false);
+assert.strictEqual(imageModeOutput.error.code, 'ARTICLE_UNSUPPORTED');
+assert.deepStrictEqual(
+  fs.existsSync(imageModeArchive) ? fs.readdirSync(imageModeArchive, { recursive: true }) : [],
+  []
+);
 
 const duplicateResult = runCli([
   'fetch',
