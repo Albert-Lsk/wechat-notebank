@@ -163,7 +163,7 @@ const saveFailureResult = runCli([
   'fetch',
   sourceUrl,
   '--output',
-  path.join('/dev/null', 'articles'),
+  path.join(articleFixturePath, 'articles'), // 普通文件下面建不了目录，三个平台都写不进去
   '--json',
 ], tempHome);
 
@@ -180,8 +180,8 @@ assert.deepStrictEqual({
   status: 'failed',
   code: 'TRANSACTION_FAILED',
 });
-assert.match(saveFailureOutput.error.message, /dev\/null/);
-assert.match(saveFailureResult.stderr, /dev\/null/);
+assert.match(saveFailureOutput.error.message, /wechat-article\.html/);
+assert.match(saveFailureResult.stderr, /wechat-article\.html/);
 
 const unconfiguredHome = fs.mkdtempSync(path.join(os.tmpdir(), 'wechat-notebank-unconfigured-'));
 const missingConfigResult = runCli([

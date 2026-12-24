@@ -192,7 +192,8 @@ function checkNode(): DoctorCheck {
 }
 
 function checkNpm(): DoctorCheck {
-  const result = spawnSync('npm', ['--version'], { encoding: 'utf8' });
+  // Windows 上的 npm 是 npm.cmd，不经过 shell 会找不到
+  const result = spawnSync('npm --version', { encoding: 'utf8', shell: true });
   if (result.status === 0) {
     return {
       id: 'npm',

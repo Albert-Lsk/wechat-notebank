@@ -122,7 +122,7 @@ npm install -g "https://github.com/Albert-Lsk/wechat-notebank/releases/download/
 
 v0.4.2 及更早版本有一个会丢正文的问题：文章以分割线开头时，第一条和第二条分割线之间的内容不会被保存。v0.4.3 已修复，请升级；已经存过的这类文章需要删掉重新存档。
 
-v0.4.0 在 Windows 上归档文章时会报「无法读取进程启动身份」，v0.4.1 起已修复，请升级。该修复有单测覆盖，但尚未在真实 Windows 机器完成端到端验收，遇到问题请提 issue。`setup`（Agent 集成安装）仍仅支持 macOS Apple Silicon。
+v0.4.0 在 Windows 上归档文章时会报「无法读取进程启动身份」，v0.4.1 起已修复，请升级。v0.5.0 及更早版本的 `doctor` 在 Windows 上会误报「未找到可用的 npm」，v0.6.0 起已修复。CI 会在真实 Windows 机器上跑诊断、存档、批量导入和审批流程，其中浏览器用的是模拟数据，还没有用真实 Chrome 抓真实文章验收过，遇到问题请提 issue。`setup`（Agent 集成安装）仍仅支持 macOS Apple Silicon。
 
 `~/.local` 是当前用户可写目录，因此不需要 `sudo`，也不用修改 shell 配置。安装或更新 Agent 集成时，必须明确目标。可以先预演，再正式执行：
 
